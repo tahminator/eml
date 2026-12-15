@@ -11,6 +11,7 @@ type Recorder interface {
 	SyncFinished(trigger SyncTrigger, outcome SyncOutcome)
 	ScheduledSyncFinished(mailboxes, failures int, elapsed time.Duration)
 	MailProviderRequested(kind ProviderKind, operation ProviderOperation, outcome CallOutcome)
+	MessageSent(kind SendKind, outcome SendOutcome)
 }
 
 type Prometheus struct{}
@@ -53,6 +54,10 @@ func (Prometheus) MailProviderRequested(kind ProviderKind, operation ProviderOpe
 	mailProviderRequestsTotal.WithLabelValues(kind.String(), operation.String(), outcome.String()).Inc()
 }
 
+func (Prometheus) MessageSent(kind SendKind, outcome SendOutcome) {
+	messagesSentTotal.WithLabelValues(kind.String(), outcome.String()).Inc()
+}
+
 type Noop struct{}
 
 func (Noop) HTTPRequestServed(RouteGroup, Method, int, time.Duration) {}
@@ -70,3 +75,5 @@ func (Noop) SyncFinished(SyncTrigger, SyncOutcome) {}
 func (Noop) ScheduledSyncFinished(int, int, time.Duration) {}
 
 func (Noop) MailProviderRequested(ProviderKind, ProviderOperation, CallOutcome) {}
+
+func (Noop) MessageSent(SendKind, SendOutcome) {}

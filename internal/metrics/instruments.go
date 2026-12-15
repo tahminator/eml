@@ -101,6 +101,14 @@ var (
 		"eml_scheduled_sync_last_run_duration_seconds",
 		"How long the last scheduled sync run took.",
 	)
+
+	messagesSentTotal = newCounterVec(
+		"eml_messages_sent_total",
+		"Messages sent, by kind and outcome.",
+		[]string{"kind", "outcome"},
+		labelValues(allSendKinds()),
+		labelValues(allSendOutcomes()),
+	)
 )
 
 func newRegistry() *prometheus.Registry {

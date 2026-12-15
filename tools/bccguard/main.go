@@ -7,7 +7,6 @@ import (
 	"go/token"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -66,14 +65,14 @@ func check(root string) ([]string, error) {
 		_ = rootDir.Close()
 	}()
 
-	err = filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+	err = fs.WalkDir(rootDir.FS(), ".", func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 
 		if entry.IsDir() {
-			if path != root && skippedDirs[entry.Name()] {
-				return filepath.SkipDir
+			if path != "." && skippedDirs[entry.Name()] {
+				return fs.SkipDir
 			}
 
 			return nil
@@ -83,17 +82,12 @@ func check(root string) ([]string, error) {
 			return nil
 		}
 
-		rel, err := filepath.Rel(root, path)
+		source, err := rootDir.ReadFile(path)
 		if err != nil {
 			return err
 		}
 
-		source, err := rootDir.ReadFile(rel)
-		if err != nil {
-			return err
-		}
-
-		found, err := checkFile(fileSet, filepath.ToSlash(rel), source)
+		found, err := checkFile(fileSet, path, source)
 		if err != nil {
 			return err
 		}

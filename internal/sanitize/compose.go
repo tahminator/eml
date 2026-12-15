@@ -1,6 +1,8 @@
 package sanitize
 
 import (
+	stdhtml "html"
+	"strings"
 	"sync"
 
 	"github.com/microcosm-cc/bluemonday"
@@ -27,4 +29,8 @@ var composedPolicy = sync.OnceValue(func() *bluemonday.Policy {
 
 func Composed(html string) string {
 	return composedPolicy().Sanitize(html)
+}
+
+func PlainText(html string) string {
+	return strings.TrimSpace(stdhtml.UnescapeString(bluemonday.StrictPolicy().Sanitize(html)))
 }

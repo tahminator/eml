@@ -34,6 +34,18 @@ func TestEnumLabels(t *testing.T) {
 			outOfRange: []string{PushOutcome(-1).String(), (PushOutcomeError + 1).String()},
 		},
 		{
+			name:       "SendKind",
+			labels:     labelValues(allSendKinds()),
+			declared:   int(SendKindForward) + 1,
+			outOfRange: []string{SendKind(-1).String(), (SendKindForward + 1).String()},
+		},
+		{
+			name:       "SendOutcome",
+			labels:     labelValues(allSendOutcomes()),
+			declared:   int(SendOutcomeError) + 1,
+			outOfRange: []string{SendOutcome(-1).String(), (SendOutcomeError + 1).String()},
+		},
+		{
 			name:       "Method",
 			labels:     labelValues(allMethods()),
 			declared:   int(MethodOther) + 1,
