@@ -8,6 +8,10 @@ type Recorder interface {
 	QueryExecuted(method RepositoryMethod, outcome CallOutcome, elapsed time.Duration)
 	LoginAttempted(outcome LoginOutcome)
 	PushSent(outcome PushOutcome)
+	OAuthTokenRequested(grantType OAuthGrantType, outcome OAuthOutcome)
+	OAuthClientRegistered(source ClientSource, outcome OAuthOutcome)
+	OAuthConsentDecided(decision ConsentDecision)
+	MCPToolCalled(tool MCPTool, outcome ToolOutcome, elapsed time.Duration)
 }
 
 type Prometheus struct{}
@@ -35,6 +39,23 @@ func (Prometheus) PushSent(outcome PushOutcome) {
 	pushDeliveriesTotal.WithLabelValues(outcome.String()).Inc()
 }
 
+func (Prometheus) OAuthTokenRequested(grantType OAuthGrantType, outcome OAuthOutcome) {
+	oauthTokenRequestsTotal.WithLabelValues(grantType.String(), outcome.String()).Inc()
+}
+
+func (Prometheus) OAuthClientRegistered(source ClientSource, outcome OAuthOutcome) {
+	oauthClientRegistrationsTotal.WithLabelValues(source.String(), outcome.String()).Inc()
+}
+
+func (Prometheus) OAuthConsentDecided(decision ConsentDecision) {
+	oauthConsentsTotal.WithLabelValues(decision.String()).Inc()
+}
+
+func (Prometheus) MCPToolCalled(tool MCPTool, outcome ToolOutcome, elapsed time.Duration) {
+	mcpToolCallsTotal.WithLabelValues(tool.String(), outcome.String()).Inc()
+	mcpToolDuration.WithLabelValues(tool.String()).Observe(elapsed.Seconds())
+}
+
 type Noop struct{}
 
 func (Noop) HTTPRequestServed(RouteGroup, Method, int, time.Duration) {}
@@ -46,3 +67,11 @@ func (Noop) QueryExecuted(RepositoryMethod, CallOutcome, time.Duration) {}
 func (Noop) LoginAttempted(LoginOutcome) {}
 
 func (Noop) PushSent(PushOutcome) {}
+
+func (Noop) OAuthTokenRequested(OAuthGrantType, OAuthOutcome) {}
+
+func (Noop) OAuthClientRegistered(ClientSource, OAuthOutcome) {}
+
+func (Noop) OAuthConsentDecided(ConsentDecision) {}
+
+func (Noop) MCPToolCalled(MCPTool, ToolOutcome, time.Duration) {}

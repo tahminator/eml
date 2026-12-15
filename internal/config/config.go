@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 )
@@ -27,7 +28,16 @@ type Config struct {
 	GoogleSecret   string
 	SecretKey      []byte
 	Version        string
+	MCP            MCPConfig
 	Push           PushConfig
+}
+
+type MCPConfig struct {
+	Enabled         bool
+	AccessTokenTTL  time.Duration
+	RefreshTokenTTL time.Duration
+	GrantMaxAge     time.Duration
+	AllowedOrigins  []string
 }
 
 type PushConfig struct {
@@ -56,6 +66,13 @@ func NewFromEnv() (Config, error) {
 		GoogleSecret:   env.required("GOOGLE_CLIENT_SECRET"),
 		SecretKey:      []byte(env.required("SECRET_KEY")),
 		Version:        env.optional("VERSION", ""),
+		MCP: MCPConfig{
+			Enabled:         env.boolean("MCP_ENABLED", true),
+			AccessTokenTTL:  env.duration("MCP_ACCESS_TOKEN_TTL", time.Hour),
+			RefreshTokenTTL: env.duration("MCP_REFRESH_TOKEN_TTL", 30*24*time.Hour),
+			GrantMaxAge:     env.duration("MCP_GRANT_MAX_AGE", 90*24*time.Hour),
+			AllowedOrigins:  env.list("MCP_ALLOWED_ORIGINS", nil),
+		},
 		Push: PushConfig{
 			VAPIDPublicKey:  env.optional("VAPID_PUBLIC_KEY", ""),
 			VAPIDPrivateKey: env.optional("VAPID_PRIVATE_KEY", ""),
@@ -84,6 +101,7 @@ func (c Config) validate() []error {
 	}
 
 	errs = append(errs, c.validatePush()...)
+	errs = append(errs, c.validateMCP()...)
 
 	if c.AppEnv == Production && c.CookieDomain == "" {
 		errs = append(errs, errors.New("COOKIE_DOMAIN is required in production"))
@@ -91,6 +109,29 @@ func (c Config) validate() []error {
 
 	if c.AppEnv == Production && !c.CookieSecure {
 		errs = append(errs, errors.New("COOKIE_SECURE must be true in production"))
+	}
+
+	return errs
+}
+
+func (c Config) validateMCP() []error {
+	var errs []error
+
+	if c.MCP.AccessTokenTTL <= 0 || c.MCP.AccessTokenTTL > 24*time.Hour {
+		errs = append(errs, errors.New("MCP_ACCESS_TOKEN_TTL must be between 1s and 24h"))
+	}
+
+	if c.MCP.RefreshTokenTTL <= 0 || c.MCP.GrantMaxAge <= 0 {
+		errs = append(errs, errors.New("MCP_REFRESH_TOKEN_TTL and MCP_GRANT_MAX_AGE must be positive"))
+	}
+
+	if c.AppEnv != Production || !c.MCP.Enabled {
+		return errs
+	}
+
+	parsed, err := url.Parse(c.PublicURL)
+	if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.Path != "" || parsed.RawQuery != "" {
+		errs = append(errs, errors.New("PUBLIC_URL must be an https origin with no path or trailing slash when the MCP server is enabled"))
 	}
 
 	return errs
@@ -120,6 +161,14 @@ func (c Config) validatePush() []error {
 	}
 
 	return errs
+}
+
+func (c Config) OAuthIssuer() string {
+	return c.PublicURL
+}
+
+func (c Config) MCPResource() string {
+	return c.PublicURL + "/mcp"
 }
 
 func (c Config) GoogleMailboxRedirectURL() string {

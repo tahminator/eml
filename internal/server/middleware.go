@@ -106,6 +106,10 @@ func routeGroupOf(path string) metrics.RouteGroup {
 		return metrics.RouteGroupAuth
 	case strings.HasPrefix(path, "/openapi") || path == "/swagger" || strings.HasPrefix(path, "/swagger/"):
 		return metrics.RouteGroupDocs
+	case path == "/mcp":
+		return metrics.RouteGroupMCP
+	case strings.HasPrefix(path, "/oauth/") || strings.HasPrefix(path, "/.well-known/"):
+		return metrics.RouteGroupOAuth
 	}
 
 	return metrics.RouteGroupStatic

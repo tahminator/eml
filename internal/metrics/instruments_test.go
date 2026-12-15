@@ -29,6 +29,11 @@ func snapshotSeries() map[string]seriesSnapshot {
 		httpRequestDuration,
 		loginsTotal,
 		pushDeliveriesTotal,
+		oauthTokenRequestsTotal,
+		oauthClientRegistrationsTotal,
+		oauthConsentsTotal,
+		mcpToolCallsTotal,
+		mcpToolDuration,
 	)
 
 	families, err := r.Gather()
@@ -58,10 +63,15 @@ var expectedSeries = []struct {
 	collector prometheus.Collector
 	count     int
 }{
-	{name: "eml_http_requests_total", collector: httpRequestsTotal, count: 120},
-	{name: "eml_http_request_duration_seconds", collector: httpRequestDuration, count: 24},
+	{name: "eml_http_requests_total", collector: httpRequestsTotal, count: 180},
+	{name: "eml_http_request_duration_seconds", collector: httpRequestDuration, count: 36},
 	{name: "eml_logins_total", collector: loginsTotal, count: 4},
 	{name: "eml_push_deliveries_total", collector: pushDeliveriesTotal, count: 3},
+	{name: "eml_oauth_token_requests_total", collector: oauthTokenRequestsTotal, count: 12},
+	{name: "eml_oauth_client_registrations_total", collector: oauthClientRegistrationsTotal, count: 12},
+	{name: "eml_oauth_consents_total", collector: oauthConsentsTotal, count: 2},
+	{name: "eml_mcp_tool_calls_total", collector: mcpToolCallsTotal, count: 24},
+	{name: "eml_mcp_tool_duration_seconds", collector: mcpToolDuration, count: 6},
 }
 
 func TestEveryLabelCombinationIsPreInitializedToZero(t *testing.T) {

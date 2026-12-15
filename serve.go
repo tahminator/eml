@@ -22,7 +22,9 @@ import (
 	"github.com/tahminator/eml/internal/mail/discover"
 	"github.com/tahminator/eml/internal/mail/gmail"
 	"github.com/tahminator/eml/internal/mail/imap"
+	"github.com/tahminator/eml/internal/mcpserver"
 	"github.com/tahminator/eml/internal/metrics"
+	"github.com/tahminator/eml/internal/oauth"
 	"github.com/tahminator/eml/internal/push"
 	"github.com/tahminator/eml/internal/repository/postgres"
 	"github.com/tahminator/eml/internal/server"
@@ -72,6 +74,12 @@ func serve() error {
 	rateLimits := postgres.NewRateLimitRepository(pool)
 	pushSubscriptions := postgres.NewPushSubscriptionRepository(pool)
 	mailboxes := postgres.NewMailboxRepository(pool)
+	oauthRepos := service.OAuthRepositories{
+		Clients:        postgres.NewOAuthClientRepository(pool),
+		Authorizations: postgres.NewOAuthAuthorizationRepository(pool),
+		Grants:         postgres.NewOAuthGrantRepository(pool),
+		Tokens:         postgres.NewOAuthTokenRepository(pool),
+	}
 	pinger := postgres.NewPinger(pool)
 
 	metrics.WatchDatabase(metricsRepo, pool)
@@ -124,6 +132,18 @@ func serve() error {
 		rateLimiter,
 		recorder,
 	)
+	oauthService := service.NewOAuthService(
+		service.OAuthConfig{
+			Issuer:          cfg.OAuthIssuer(),
+			Resource:        cfg.MCPResource(),
+			AccessTokenTTL:  cfg.MCP.AccessTokenTTL,
+			RefreshTokenTTL: cfg.MCP.RefreshTokenTTL,
+			GrantMaxAge:     cfg.MCP.GrantMaxAge,
+		},
+		oauthRepos,
+		oauth.NewMetadataDocumentFetcher(oauth.PublicAddressesOnly),
+		recorder,
+	)
 	userService := service.NewUserService(users, mailboxService)
 	cookies := handler.CookieConfig{Domain: cfg.CookieDomain, Secure: cfg.CookieSecure}
 
@@ -137,8 +157,24 @@ func serve() error {
 		Terms:          handler.NewTermsHandler(userService),
 		AdminUsers:     handler.NewAdminUserHandler(users, userService),
 		Deletion:       handler.NewAccountDeletionHandler(userService, cookies),
+		OAuthConsent:   handler.NewOAuthConsentHandler(oauthService),
 		Mailboxes:      handler.NewMailboxHandler(mailboxService, authService, cookies),
 		RequireSession: server.RequireSession(api, authService),
+	}
+
+	if cfg.MCP.Enabled {
+		handlers.OAuth = handler.NewOAuthHandler(oauthService, rateLimiter, handler.DefaultOAuthLimits())
+		handlers.MCP = mcpserver.NewHandler(mcpserver.Deps{
+			Verifier: oauthService,
+			Limiter:  rateLimiter,
+			Recorder: recorder,
+			Config: mcpserver.Config{
+				ResourceMetadataURL: cfg.PublicURL + handler.ResourceMetadataPath,
+				AllowedOrigins:      cfg.MCP.AllowedOrigins,
+				Version:             cfg.Version,
+				CallLimit:           mcpserver.DefaultCallLimit(),
+			},
+		})
 	}
 
 	if cfg.StaticDir != "" {
