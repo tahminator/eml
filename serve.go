@@ -141,6 +141,8 @@ func serve() error {
 		AdminUsers:     handler.NewAdminUserHandler(users, userService),
 		Deletion:       handler.NewAccountDeletionHandler(userService, cookies),
 		Mailboxes:      handler.NewMailboxHandler(mailboxService, authService, cookies),
+		Threads:        handler.NewThreadHandler(&service.MessageService{}, &service.SyncService{}),
+		Drafts:         handler.NewDraftHandler(&service.DraftService{}),
 		RequireSession: server.RequireSession(api, authService),
 	}
 
