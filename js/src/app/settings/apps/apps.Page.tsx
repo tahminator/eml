@@ -1,3 +1,5 @@
+import { PlugIcon } from "lucide-react";
+
 import { GrantList, GrantListSkeleton } from "@/app/settings/apps/_components/grant-list";
 import { McpEndpoint } from "@/app/settings/apps/_components/mcp-endpoint";
 import { DetailPanel } from "@/components/detail-panel";
@@ -13,12 +15,19 @@ function GrantResults() {
   }
 
   if (grants.isError) {
-    return <ErrorState error={grants.error} onRetry={grants.refetch} />;
+    return (
+      <ErrorState
+        title="Couldn’t load connected apps"
+        error={grants.error}
+        onRetry={grants.refetch}
+      />
+    );
   }
 
   if (grants.data.length === 0) {
     return (
       <EmptyState
+        icon={<PlugIcon />}
         title="No apps connected"
         description="Add the URL above to an AI app such as Claude to let it read your mail."
       />

@@ -22,7 +22,13 @@ function AuthorizationRequestLoader({ request }: { request: string }) {
       );
     }
 
-    return <ErrorState error={authorization.error} onRetry={authorization.refetch} />;
+    return (
+      <ErrorState
+        title="Couldn’t load this request"
+        error={authorization.error}
+        onRetry={authorization.refetch}
+      />
+    );
   }
 
   return <ConsentView request={request} authorization={authorization.data} />;

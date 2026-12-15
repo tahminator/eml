@@ -46,7 +46,7 @@ export function ConsentPage() {
       return <SignInToContinue request={request} error={error} />;
     }
 
-    return <ErrorState error={me.error} onRetry={me.refetch} />;
+    return <ErrorState title="Couldn’t load your account" error={me.error} onRetry={me.refetch} />;
   }
 
   return <ConsentRequestLoader request={request} termsAccepted={me.data.termsAccepted} />;
