@@ -36,6 +36,7 @@ type Mailbox struct {
 	Position     int             `json:"position"`
 	Status       string          `json:"status" enum:"active,needs_reauth,error"`
 	IsDefault    bool            `json:"isDefault"`
+	Notify       bool            `json:"notify" doc:"Whether new mail sends push notifications"`
 	HostedDomain *string         `json:"hostedDomain" doc:"Google Workspace domain, null for personal Gmail and custom domains"`
 	Username     *string         `json:"username" doc:"IMAP and SMTP username, null for Google"`
 	IMAP         *ServerSettings `json:"imap" doc:"Null for Google"`
@@ -55,6 +56,7 @@ func newMailbox(mailbox domain.Mailbox) Mailbox {
 		Position:     mailbox.Position,
 		Status:       string(mailbox.Status),
 		IsDefault:    mailbox.IsDefault,
+		Notify:       mailbox.Notify,
 		HostedDomain: mailbox.GoogleHostedDomain,
 		Username:     mailbox.Username,
 		IMAP:         newServerSettings(mailbox.IMAPHost, mailbox.IMAPPort, mailbox.IMAPSecurity),
@@ -139,6 +141,7 @@ type UpdateMailboxBody struct {
 	SenderName  *string `json:"senderName,omitempty" maxLength:"80" required:"false" doc:"Empty clears it"`
 	Color       *string `json:"color,omitempty" enum:"blue,gray,indigo,teal,pink" required:"false"`
 	Position    *int    `json:"position,omitempty" minimum:"0" maximum:"1000" required:"false"`
+	Notify      *bool   `json:"notify,omitempty" required:"false" doc:"Whether new mail in this mailbox sends push notifications"`
 	IsDefault   *bool   `json:"isDefault,omitempty" required:"false" doc:"true makes this the default mailbox; false is ignored"`
 }
 

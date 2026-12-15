@@ -105,6 +105,7 @@ type Mailbox struct {
 	LastSyncedAt           *time.Time          `db:"last_synced_at"`
 	LastError              *string             `db:"last_error"`
 	CreatedAt              time.Time           `db:"created_at"`
+	Notify                 bool                `db:"notify"`
 	IsDefault              bool                `db:"is_default"`
 }
 
@@ -150,6 +151,7 @@ type MailboxUpdate struct {
 	SenderName  *string
 	Color       *MailboxColor
 	Position    *int
+	Notify      *bool
 }
 
 type DiscoverySource string

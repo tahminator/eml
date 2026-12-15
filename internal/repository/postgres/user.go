@@ -27,7 +27,8 @@ SELECT
     u.name,
     u.is_admin,
     u.terms_accepted_at,
-    u.created_at
+    u.created_at,
+    u.push_previews
 FROM users AS u
 WHERE lower(u.email) = lower($1);
 `
@@ -44,7 +45,8 @@ SELECT
     u.name,
     u.is_admin,
     u.terms_accepted_at,
-    u.created_at
+    u.created_at,
+    u.push_previews
 FROM users AS u
 WHERE u.id = $1;
 `
@@ -65,7 +67,8 @@ RETURNING
     name,
     is_admin,
     terms_accepted_at,
-    created_at;
+    created_at,
+    push_previews;
 `
 
 func (r *UserRepository) Upsert(ctx context.Context, email string) (domain.User, error) {
@@ -119,7 +122,8 @@ SELECT
     u.name,
     u.is_admin,
     u.terms_accepted_at,
-    u.created_at
+    u.created_at,
+    u.push_previews
 FROM users AS u
 ORDER BY lower(u.email), u.id
 LIMIT $1
@@ -158,7 +162,8 @@ RETURNING
     name,
     is_admin,
     terms_accepted_at,
-    created_at;
+    created_at,
+    push_previews;
 `
 
 func (r *UserRepository) Create(ctx context.Context, email string, isAdmin bool) (domain.User, error) {
@@ -177,7 +182,8 @@ RETURNING
     name,
     is_admin,
     terms_accepted_at,
-    created_at;
+    created_at,
+    push_previews;
 `
 
 func (r *UserRepository) Update(ctx context.Context, id uuid.UUID, input domain.UserUpdate) (domain.User, error) {
@@ -222,11 +228,51 @@ RETURNING
     name,
     is_admin,
     terms_accepted_at,
-    created_at;
+    created_at,
+    push_previews;
 `
 
 func (r *UserRepository) AcceptTerms(ctx context.Context, id uuid.UUID) (domain.User, error) {
 	return r.findOne(ctx, acceptUserTerms, id)
+}
+
+const selectPushPreviews = `
+SELECT u.push_previews AS push_previews
+FROM users AS u
+WHERE u.id = $1;
+`
+
+func (r *UserRepository) PushPreviews(ctx context.Context, id uuid.UUID) (bool, error) {
+	rows, err := r.pool.Query(ctx, selectPushPreviews, id)
+	if err != nil {
+		return false, fmt.Errorf("query push previews: %w", err)
+	}
+
+	previews, err := pgx.CollectExactlyOneRow(rows, pgx.RowTo[bool])
+	if err != nil {
+		return false, notFound(err)
+	}
+
+	return previews, nil
+}
+
+const updatePushPreviews = `
+UPDATE users
+SET push_previews = $2
+WHERE id = $1;
+`
+
+func (r *UserRepository) SetPushPreviews(ctx context.Context, id uuid.UUID, previews bool) error {
+	tag, err := r.pool.Exec(ctx, updatePushPreviews, id, previews)
+	if err != nil {
+		return fmt.Errorf("set push previews: %w", err)
+	}
+
+	if tag.RowsAffected() == 0 {
+		return domain.ErrNotFound
+	}
+
+	return nil
 }
 
 func (r *UserRepository) findOne(ctx context.Context, query string, args ...any) (domain.User, error) {

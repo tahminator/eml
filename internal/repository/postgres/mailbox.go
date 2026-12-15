@@ -47,6 +47,7 @@ SELECT
     m.last_synced_at,
     m.last_error,
     m.created_at,
+    m.notify,
     COALESCE(u.default_mailbox_id = m.id, false) AS is_default
 FROM mailboxes AS m
 JOIN users AS u ON u.id = m.user_id
@@ -195,7 +196,8 @@ UPDATE mailboxes
 SET display_name = CASE WHEN $3::boolean THEN NULLIF($4, '') ELSE display_name END,
     sender_name  = CASE WHEN $5::boolean THEN NULLIF($6, '') ELSE sender_name END,
     color        = COALESCE($7, color),
-    position     = COALESCE($8, position)
+    position     = COALESCE($8, position),
+    notify       = COALESCE($9, notify)
 WHERE user_id = $1
   AND id = $2;
 `
@@ -212,6 +214,7 @@ func (r *MailboxRepository) Update(ctx context.Context, userID, id uuid.UUID, up
 		update.SenderName,
 		update.Color,
 		update.Position,
+		update.Notify,
 	)
 	if err != nil {
 		return domain.Mailbox{}, fmt.Errorf("update mailbox: %w", err)

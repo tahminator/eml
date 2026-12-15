@@ -13,6 +13,7 @@ type User struct {
 	IsAdmin         bool       `db:"is_admin"`
 	TermsAcceptedAt *time.Time `db:"terms_accepted_at"`
 	CreatedAt       time.Time  `db:"created_at"`
+	PushPreviews    bool       `db:"push_previews"`
 }
 
 func (u User) AcceptedTerms() bool {

@@ -62,6 +62,7 @@ type MailboxPatch struct {
 	SenderName  *string
 	Color       *domain.MailboxColor
 	Position    *int
+	Notify      *bool
 	Default     bool
 }
 
@@ -267,6 +268,7 @@ func (s *MailboxService) Update(ctx context.Context, user domain.User, id uuid.U
 		SenderName:  trimmed(patch.SenderName),
 		Color:       patch.Color,
 		Position:    patch.Position,
+		Notify:      patch.Notify,
 	}
 
 	if _, err := s.mailboxes.Update(ctx, user.ID, id, update); err != nil {

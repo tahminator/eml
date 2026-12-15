@@ -147,6 +147,7 @@ func (h *MailboxHandler) update(ctx context.Context, input *UpdateMailboxInput) 
 		DisplayName: input.Body.DisplayName,
 		SenderName:  input.Body.SenderName,
 		Position:    input.Body.Position,
+		Notify:      input.Body.Notify,
 		Default:     input.Body.IsDefault != nil && *input.Body.IsDefault,
 	}
 

@@ -18,5 +18,7 @@ type UserRepository interface {
 	Create(ctx context.Context, email string, isAdmin bool) (domain.User, error)
 	Update(ctx context.Context, id uuid.UUID, input domain.UserUpdate) (domain.User, error)
 	Delete(ctx context.Context, id uuid.UUID) error
+	PushPreviews(ctx context.Context, id uuid.UUID) (bool, error)
+	SetPushPreviews(ctx context.Context, id uuid.UUID, previews bool) error
 	AcceptTerms(ctx context.Context, id uuid.UUID) (domain.User, error)
 }
