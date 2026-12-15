@@ -38,14 +38,6 @@ type SyncSettings struct {
 	WindowMax  int
 }
 
-type MailSyncListener interface {
-	MailboxSynced(ctx context.Context, userID, mailboxID uuid.UUID)
-}
-
-type NoopMailSyncListener struct{}
-
-func (NoopMailSyncListener) MailboxSynced(context.Context, uuid.UUID, uuid.UUID) {}
-
 type SyncService struct {
 	access    MailOpener
 	mailboxes repository.MailboxRepository
