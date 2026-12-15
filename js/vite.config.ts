@@ -2,8 +2,8 @@ import path from "node:path";
 
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
+import { defineConfig } from "vitest/config";
 
 const apiTarget = "http://localhost:8080";
 
@@ -52,6 +52,10 @@ export default defineConfig({
     alias: {
       "@": path.resolve(import.meta.dirname, "src"),
     },
+  },
+  test: {
+    environment: "jsdom",
+    include: ["src/**/*.test.tsx"],
   },
   server: {
     proxy: {
