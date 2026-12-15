@@ -37,6 +37,7 @@ type MessageRepository interface {
 	Find(ctx context.Context, userID, messageID uuid.UUID) (domain.MessageWithLocations, error)
 	Attachments(ctx context.Context, userID, messageID uuid.UUID) ([]domain.Attachment, error)
 	FindAttachment(ctx context.Context, userID, messageID, attachmentID uuid.UUID) (domain.Attachment, error)
+	SaveAttachments(ctx context.Context, userID, messageID uuid.UUID, attachments []domain.Attachment) error
 	SetThreadFlags(ctx context.Context, userID, threadID uuid.UUID, change domain.ThreadChange) error
 	MoveThread(ctx context.Context, userID, threadID uuid.UUID, from []uuid.UUID, to *uuid.UUID) error
 }

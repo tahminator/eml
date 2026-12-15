@@ -98,6 +98,8 @@ func (h *ThreadHandler) Register(api huma.API) {
 		Tags:        tags,
 		Security:    cookieAuth,
 	}, h.unreadCounts)
+
+	h.registerRaw(api, tags)
 }
 
 func (h *ThreadHandler) list(ctx context.Context, input *ListThreadsInput) (*CursorPageOutput[ThreadSummary], error) {

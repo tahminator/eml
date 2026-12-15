@@ -40,6 +40,30 @@ func TestEnumLabels(t *testing.T) {
 			outOfRange: []string{Method(-1).String(), (MethodOther + 1).String()},
 		},
 		{
+			name:       "SyncTrigger",
+			labels:     labelValues(allSyncTriggers()),
+			declared:   int(SyncTriggerScheduled) + 1,
+			outOfRange: []string{SyncTrigger(-1).String(), (SyncTriggerScheduled + 1).String()},
+		},
+		{
+			name:       "SyncOutcome",
+			labels:     labelValues(allSyncOutcomes()),
+			declared:   int(SyncSkipped) + 1,
+			outOfRange: []string{SyncOutcome(-1).String(), (SyncSkipped + 1).String()},
+		},
+		{
+			name:       "ProviderKind",
+			labels:     labelValues(allProviderKinds()),
+			declared:   int(ProviderKindIMAP) + 1,
+			outOfRange: []string{ProviderKind(-1).String(), (ProviderKindIMAP + 1).String()},
+		},
+		{
+			name:       "ProviderOperation",
+			labels:     labelValues(allProviderOperations()),
+			declared:   int(ProviderOperationModify) + 1,
+			outOfRange: []string{ProviderOperation(-1).String(), (ProviderOperationModify + 1).String()},
+		},
+		{
 			name:       "StatusClass",
 			labels:     labelValues(allStatusClasses()),
 			declared:   int(StatusClass5xx) + 1,
