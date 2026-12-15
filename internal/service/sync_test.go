@@ -56,6 +56,7 @@ func newSyncFixture(t *testing.T) *syncFixture {
 		f.recorder,
 		SyncSettings{Cooldown: 30 * time.Second, WindowDays: 90, WindowMax: 2000},
 		fixedClock,
+		syncListener{log: store.log},
 	)
 
 	return f
@@ -296,7 +297,7 @@ func TestSyncMailboxSavesCursorsLast(t *testing.T) {
 	requireNoError(t, f.service.SyncMailbox(context.Background(), f.user, f.mailbox.ID))
 
 	calls := f.store.log.all()
-	want := []string{"folders.Upsert", "messages.Upsert", "messages.DeleteExcept", "folders.SaveCursor", "states.Save", "mailboxes.SetSyncResult"}
+	want := []string{"folders.Upsert", "messages.Upsert", "messages.DeleteExcept", "folders.SaveCursor", "states.Save", "listener.MailboxSynced", "mailboxes.SetSyncResult"}
 
 	if !slices.Equal(calls, want) {
 		t.Fatalf("write order:\n got %v\nwant %v", calls, want)

@@ -38,6 +38,14 @@ type SyncSettings struct {
 	WindowMax  int
 }
 
+type MailSyncListener interface {
+	MailboxSynced(ctx context.Context, userID, mailboxID uuid.UUID)
+}
+
+type NoopMailSyncListener struct{}
+
+func (NoopMailSyncListener) MailboxSynced(context.Context, uuid.UUID, uuid.UUID) {}
+
 type SyncService struct {
 	access    MailOpener
 	mailboxes repository.MailboxRepository
@@ -49,6 +57,7 @@ type SyncService struct {
 	recorder  metrics.Recorder
 	settings  SyncSettings
 	now       func() time.Time
+	newMail   MailSyncListener
 	mu        sync.Mutex
 	running   map[uuid.UUID]struct{}
 }
@@ -64,6 +73,7 @@ func NewSyncService(
 	recorder metrics.Recorder,
 	settings SyncSettings,
 	now func() time.Time,
+	newMail MailSyncListener,
 ) *SyncService {
 	return &SyncService{
 		access:    access,
@@ -76,6 +86,7 @@ func NewSyncService(
 		recorder:  recorder,
 		settings:  settings,
 		now:       now,
+		newMail:   newMail,
 		running:   map[uuid.UUID]struct{}{},
 	}
 }
@@ -342,6 +353,8 @@ func (s *SyncService) saveCursors(
 	if err := s.states.Save(ctx, userID, saved); err != nil {
 		return fmt.Errorf("save sync state: %w", err)
 	}
+
+	s.newMail.MailboxSynced(ctx, userID, mailboxID)
 
 	return nil
 }

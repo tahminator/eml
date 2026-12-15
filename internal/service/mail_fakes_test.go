@@ -26,6 +26,14 @@ func (l *callLog) add(call string) {
 	l.calls = append(l.calls, call)
 }
 
+type syncListener struct {
+	log *callLog
+}
+
+func (l syncListener) MailboxSynced(context.Context, uuid.UUID, uuid.UUID) {
+	l.log.add("listener.MailboxSynced")
+}
+
 func (l *callLog) all() []string {
 	l.mu.Lock()
 	defer l.mu.Unlock()

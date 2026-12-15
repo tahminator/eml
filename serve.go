@@ -162,6 +162,7 @@ func serve() error {
 		recorder,
 		service.SyncSettings{Cooldown: cfg.Sync.Cooldown, WindowDays: cfg.Sync.WindowDays, WindowMax: cfg.Sync.WindowMax},
 		time.Now,
+		service.NoopMailSyncListener{},
 	)
 	syncScheduler := service.NewSyncScheduler(syncService, mailboxes, recorder, cfg.Sync.Cron, time.Now)
 	draftService := service.NewDraftService(service.DraftDependencies{

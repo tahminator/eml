@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"encoding/base64"
-	"errors"
 	"fmt"
 	"log/slog"
 	netmail "net/mail"
@@ -19,8 +18,6 @@ import (
 	"github.com/tahminator/eml/internal/repository"
 	"github.com/tahminator/eml/internal/sanitize"
 )
-
-var errNotImplemented = errors.New("not implemented")
 
 const threadPageSize = 50
 
