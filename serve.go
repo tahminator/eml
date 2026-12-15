@@ -79,6 +79,8 @@ func serve() error {
 	threads := postgres.NewThreadRepository(pool)
 	messages := postgres.NewMessageRepository(pool)
 	imageSenders := postgres.NewImageSenderRepository(pool)
+	drafts := postgres.NewDraftRepository(pool)
+	contacts := postgres.NewContactRepository(pool)
 	pinger := postgres.NewPinger(pool)
 
 	metrics.WatchDatabase(metricsRepo, pool)
@@ -110,7 +112,7 @@ func serve() error {
 	mailAccess := service.NewMailAccess(
 		mailboxes,
 		sealer,
-		service.MailProviders{Google: pendingProvider{googleProvider}, IMAP: pendingProvider{imapProvider}},
+		service.MailProviders{Google: googleProvider, IMAP: imapProvider},
 	)
 
 	rateLimiter := service.NewRateLimiter(rateLimits)
@@ -162,6 +164,18 @@ func serve() error {
 		time.Now,
 	)
 	syncScheduler := service.NewSyncScheduler(syncService, mailboxes, recorder, cfg.Sync.Cron, time.Now)
+	draftService := service.NewDraftService(service.DraftDependencies{
+		Access:    mailAccess,
+		Drafts:    drafts,
+		Contacts:  contacts,
+		Messages:  messages,
+		Threads:   threads,
+		Folders:   folders,
+		Mailboxes: mailboxes,
+		Syncer:    syncService,
+		Limiter:   rateLimiter,
+		Recorder:  recorder,
+	})
 	cookies := handler.CookieConfig{Domain: cfg.CookieDomain, Secure: cfg.CookieSecure}
 
 	mux := http.NewServeMux()
@@ -177,7 +191,7 @@ func serve() error {
 		Deletion:       handler.NewAccountDeletionHandler(userService, cookies),
 		Mailboxes:      handler.NewMailboxHandler(mailboxService, authService, cookies),
 		Threads:        handler.NewThreadHandler(messageService, syncService),
-		Drafts:         handler.NewDraftHandler(&service.DraftService{}),
+		Drafts:         handler.NewDraftHandler(draftService),
 		RequireSession: server.RequireSession(api, authService),
 	}
 

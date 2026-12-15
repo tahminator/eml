@@ -71,16 +71,18 @@ func TestSend(t *testing.T) {
 	}
 }
 
+var errBuild = errors.New("build failed")
+
 func TestSendBuildError(t *testing.T) {
 	fake := newFakeGmail()
 	provider := fake.provider(t)
 
 	provider.build = func(mail.Outgoing, mime.Options) ([]byte, error) {
-		return nil, mime.ErrNotImplemented
+		return nil, errBuild
 	}
 
 	_, err := provider.Send(context.Background(), mail.Account{}, mail.Outgoing{})
-	if !errors.Is(err, mime.ErrNotImplemented) || len(fake.paths()) != 0 {
+	if !errors.Is(err, errBuild) || len(fake.paths()) != 0 {
 		t.Fatalf("err = %v, requests = %v", err, fake.paths())
 	}
 }

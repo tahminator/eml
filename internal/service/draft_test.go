@@ -126,16 +126,16 @@ func (m *memDrafts) AddAttachment(_ context.Context, _, draftID uuid.UUID, attac
 	return added, nil
 }
 
-type memMailboxes struct {
+type draftMemMailboxes struct {
 	repository.MailboxRepository
 	list []domain.Mailbox
 }
 
-func (m *memMailboxes) List(context.Context, uuid.UUID) ([]domain.Mailbox, error) {
+func (m *draftMemMailboxes) List(context.Context, uuid.UUID) ([]domain.Mailbox, error) {
 	return m.list, nil
 }
 
-func (m *memMailboxes) Find(_ context.Context, _, id uuid.UUID) (domain.Mailbox, error) {
+func (m *draftMemMailboxes) Find(_ context.Context, _, id uuid.UUID) (domain.Mailbox, error) {
 	for _, mailbox := range m.list {
 		if mailbox.ID == id {
 			return mailbox, nil
@@ -145,13 +145,13 @@ func (m *memMailboxes) Find(_ context.Context, _, id uuid.UUID) (domain.Mailbox,
 	return domain.Mailbox{}, domain.ErrNotFound
 }
 
-type memMessages struct {
+type draftMemMessages struct {
 	repository.MessageRepository
 	message     domain.MessageWithLocations
 	attachments []domain.Attachment
 }
 
-func (m *memMessages) Find(_ context.Context, _, id uuid.UUID) (domain.MessageWithLocations, error) {
+func (m *draftMemMessages) Find(_ context.Context, _, id uuid.UUID) (domain.MessageWithLocations, error) {
 	if m.message.ID != id {
 		return domain.MessageWithLocations{}, domain.ErrNotFound
 	}
@@ -159,11 +159,11 @@ func (m *memMessages) Find(_ context.Context, _, id uuid.UUID) (domain.MessageWi
 	return m.message, nil
 }
 
-func (m *memMessages) Attachments(context.Context, uuid.UUID, uuid.UUID) ([]domain.Attachment, error) {
+func (m *draftMemMessages) Attachments(context.Context, uuid.UUID, uuid.UUID) ([]domain.Attachment, error) {
 	return m.attachments, nil
 }
 
-func (m *memMessages) FindAttachment(_ context.Context, _, _, id uuid.UUID) (domain.Attachment, error) {
+func (m *draftMemMessages) FindAttachment(_ context.Context, _, _, id uuid.UUID) (domain.Attachment, error) {
 	for _, attachment := range m.attachments {
 		if attachment.ID == id {
 			return attachment, nil
@@ -173,19 +173,19 @@ func (m *memMessages) FindAttachment(_ context.Context, _, _, id uuid.UUID) (dom
 	return domain.Attachment{}, domain.ErrNotFound
 }
 
-type memThreads struct {
+type draftMemThreads struct {
 	repository.ThreadRepository
 }
 
-func (memThreads) Find(context.Context, uuid.UUID, uuid.UUID) (domain.ThreadDetail, error) {
+func (draftMemThreads) Find(context.Context, uuid.UUID, uuid.UUID) (domain.ThreadDetail, error) {
 	return domain.ThreadDetail{Key: "thread-key"}, nil
 }
 
-type memFolders struct {
+type draftFolders struct {
 	repository.FolderRepository
 }
 
-func (memFolders) List(context.Context, uuid.UUID, uuid.UUID) ([]domain.Folder, error) {
+func (draftFolders) List(context.Context, uuid.UUID, uuid.UUID) ([]domain.Folder, error) {
 	return []domain.Folder{{ExternalID: "Sent", Name: "Sent", Role: domain.FolderRoleSent}}, nil
 }
 
@@ -276,14 +276,14 @@ type draftHarness struct {
 	service   *DraftService
 	user      domain.User
 	drafts    *memDrafts
-	messages  *memMessages
+	messages  *draftMemMessages
 	provider  *fakeMailProvider
 	syncer    *fakeSyncer
 	limits    *fakeRateLimits
 	recorder  *sendRecorder
 	work      domain.Mailbox
 	personal  domain.Mailbox
-	mailboxes *memMailboxes
+	mailboxes *draftMemMailboxes
 }
 
 func newDraftHarness() *draftHarness {
@@ -295,22 +295,22 @@ func newDraftHarness() *draftHarness {
 	h := &draftHarness{
 		user:      user,
 		drafts:    newMemDrafts(),
-		messages:  &memMessages{},
+		messages:  &draftMemMessages{},
 		provider:  &fakeMailProvider{},
 		syncer:    &fakeSyncer{},
 		limits:    &fakeRateLimits{hit: domain.RateLimitHit{Hits: 1}},
 		recorder:  &sendRecorder{},
 		work:      work,
 		personal:  personal,
-		mailboxes: &memMailboxes{list: []domain.Mailbox{personal, work}},
+		mailboxes: &draftMemMailboxes{list: []domain.Mailbox{personal, work}},
 	}
 
 	h.service = NewDraftService(DraftDependencies{
 		Access:    fakeOpener{provider: h.provider},
 		Drafts:    h.drafts,
 		Messages:  h.messages,
-		Threads:   memThreads{},
-		Folders:   memFolders{},
+		Threads:   draftMemThreads{},
+		Folders:   draftFolders{},
 		Mailboxes: h.mailboxes,
 		Syncer:    h.syncer,
 		Limiter:   NewRateLimiter(h.limits),

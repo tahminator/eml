@@ -57,11 +57,6 @@ type SendResult struct {
 	ThreadID  *uuid.UUID
 }
 
-type MailOpener interface {
-	Open(ctx context.Context, user domain.User, mailboxID uuid.UUID) (OpenMailbox, error)
-	For(mailbox domain.Mailbox) (OpenMailbox, error)
-}
-
 type MailboxSyncer interface {
 	SyncMailbox(ctx context.Context, user domain.User, mailboxID uuid.UUID) error
 }
