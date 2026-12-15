@@ -12,6 +12,8 @@ export type PushSubscriptionBody = Schemas["PutPushSubscriptionBody"];
 
 export type Mailbox = Schemas["Mailbox"];
 
+export type NotifyMailbox = Mailbox & { notify: boolean };
+
 export type MailboxList = Schemas["MailboxList"];
 
 export type MailboxColor = Mailbox["color"];
@@ -24,4 +26,6 @@ export type ServerSecurity = ServerSettings["security"];
 
 export type AddImapMailboxBody = Schemas["AddIMAPMailboxBody"];
 
-export type UpdateMailboxBody = Schemas["UpdateMailboxBody"];
+export type UpdateMailboxBody = Schemas["UpdateMailboxBody"] & { notify?: boolean };
+
+export type { NotificationSettings } from "@/lib/api/notification-paths";
