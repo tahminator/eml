@@ -58,3 +58,17 @@ export type UpdateThreadBody = Schemas["UpdateThreadBody"];
 export type MailboxSync = Schemas["MailboxSync"];
 
 export type UnreadCounts = Schemas["UnreadCounts"];
+
+export type Contact = Schemas["Contact"];
+
+export type Draft = Schemas["Draft"];
+
+export type DraftSummary = Schemas["DraftSummary"];
+
+export type DraftAttachment = Schemas["DraftAttachment"];
+
+export type DraftMode = Draft["mode"];
+
+export type SaveDraftBody = Schemas["SaveDraftBody"];
+
+export type CreateDraftBody = Schemas["CreateDraftBody"];

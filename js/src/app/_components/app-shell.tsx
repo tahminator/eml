@@ -13,7 +13,8 @@ function isOverlay(pathname: string): boolean {
   return (
     pathname === "/settings" ||
     pathname.startsWith("/settings/") ||
-    pathname.startsWith("/threads/")
+    pathname.startsWith("/threads/") ||
+    pathname.startsWith("/compose/")
   );
 }
 

@@ -312,6 +312,43 @@ const safeIframe = defineRule({
   },
 });
 
+const editorFile = "src/components/compose-editor.tsx";
+
+const noContenteditableOutsideEditor = defineRule({
+  meta: {
+    type: "problem",
+    docs: { description: "Allow contentEditable only in src/components/compose-editor.tsx." },
+  },
+  create(context) {
+    if (projectPath(context) === editorFile) {
+      return {};
+    }
+
+    const report = (node: ESTree.Node) => {
+      context.report({
+        node,
+        message: `contentEditable is only allowed in ${editorFile}; use the ComposeEditor component.`,
+      });
+    };
+
+    return {
+      JSXAttribute(node) {
+        if (
+          node.name.type === "JSXIdentifier" &&
+          node.name.name.toLowerCase() === "contenteditable"
+        ) {
+          report(node);
+        }
+      },
+      MemberExpression(node) {
+        if (node.property.type === "Identifier" && node.property.name === "contentEditable") {
+          report(node);
+        }
+      },
+    };
+  },
+});
+
 export default definePlugin({
   meta: { name: "eml" },
   rules: {
@@ -322,5 +359,6 @@ export default definePlugin({
     "max-one-use-state": maxOneUseState,
     "no-dangerous-html": noDangerousHtml,
     "safe-iframe": safeIframe,
+    "no-contenteditable-outside-editor": noContenteditableOutsideEditor,
   },
 });
