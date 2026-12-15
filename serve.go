@@ -124,6 +124,7 @@ func serve() error {
 		rateLimiter,
 		recorder,
 	)
+	notificationService := service.NewNotificationService(users, pushService, nil)
 	userService := service.NewUserService(users, mailboxService)
 	cookies := handler.CookieConfig{Domain: cfg.CookieDomain, Secure: cfg.CookieSecure}
 
@@ -133,6 +134,7 @@ func serve() error {
 	handlers := server.Handlers{
 		Auth:           handler.NewAuthHandler(authService, cookies),
 		Push:           handler.NewPushHandler(pushService),
+		Notifications:  handler.NewNotificationHandler(notificationService),
 		Version:        handler.NewVersionHandler(cfg.Version),
 		Terms:          handler.NewTermsHandler(userService),
 		AdminUsers:     handler.NewAdminUserHandler(users, userService),
