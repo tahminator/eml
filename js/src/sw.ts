@@ -19,6 +19,7 @@ interface PushPayload {
   body: string;
   tag: string;
   url: string;
+  badge: number | null;
 }
 
 const remoteImageMaxAgeSeconds = 7 * 24 * 60 * 60;
@@ -65,6 +66,16 @@ const stringField = (value: unknown, key: string) => {
   return typeof field === "string" ? field : null;
 };
 
+const numberField = (value: unknown, key: string) => {
+  if (typeof value !== "object" || value === null) {
+    return null;
+  }
+
+  const field: unknown = Reflect.get(value, key);
+
+  return typeof field === "number" && Number.isInteger(field) && field >= 0 ? field : null;
+};
+
 const parsePushPayload = (data: PushMessageData | null): PushPayload | null => {
   if (data === null) {
     return null;
@@ -87,7 +98,7 @@ const parsePushPayload = (data: PushMessageData | null): PushPayload | null => {
     return null;
   }
 
-  return { title, body, tag, url };
+  return { title, body, tag, url, badge: numberField(value, "badge") };
 };
 
 const openUrl = async (url: string) => {
@@ -109,6 +120,16 @@ self.addEventListener("message", (event) => {
   }
 });
 
+const syncBadge = async (badge: number | null) => {
+  if (badge === null || !("setAppBadge" in self.navigator)) {
+    return;
+  }
+
+  const update = badge === 0 ? self.navigator.clearAppBadge() : self.navigator.setAppBadge(badge);
+
+  await update.catch(() => null);
+};
+
 self.addEventListener("push", (event) => {
   const payload = parsePushPayload(event.data);
 
@@ -117,13 +138,16 @@ self.addEventListener("push", (event) => {
   }
 
   event.waitUntil(
-    self.registration.showNotification(payload.title, {
-      body: payload.body,
-      tag: payload.tag,
-      icon: "/pwa-192x192.png",
-      badge: "/pwa-64x64.png",
-      data: { url: payload.url },
-    }),
+    Promise.all([
+      self.registration.showNotification(payload.title, {
+        body: payload.body,
+        tag: payload.tag,
+        icon: "/pwa-192x192.png",
+        badge: "/pwa-64x64.png",
+        data: { url: payload.url },
+      }),
+      syncBadge(payload.badge),
+    ]),
   );
 });
 
