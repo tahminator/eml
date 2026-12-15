@@ -18,6 +18,12 @@ export type MailboxColor = Mailbox["color"];
 
 export type MailboxDiscovery = Schemas["MailboxDiscovery"];
 
+export type ConsentRequest = Schemas["ConsentRequest"];
+
+export type OAuthGrant = Schemas["OAuthGrant"];
+
+export type OAuthScope = ConsentRequest["scopes"][number];
+
 export type ServerSettings = Schemas["ServerSettings"];
 
 export type ServerSecurity = ServerSettings["security"];
