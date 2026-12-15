@@ -35,6 +35,8 @@
     "eml/route-private-imports": "error",
     "eml/no-effects-outside-hooks": "error",
     "eml/max-one-use-state": "error",
+    "eml/no-dangerous-html": "error",
+    "eml/safe-iframe": "error",
     "no-restricted-imports": [
       "error",
       {
@@ -87,6 +89,7 @@
         "case": "kebabCase"
       }
     ],
+    "id-length": ["error", { "min": 2, "exceptions": ["q"] }],
     "eqeqeq": "error",
     "no-console": "error",
     "no-underscore-dangle": ["error", { "allow": ["__WB_MANIFEST"] }],

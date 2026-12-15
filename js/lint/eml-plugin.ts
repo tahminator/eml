@@ -216,6 +216,102 @@ const maxOneUseState = defineRule({
   },
 });
 
+const messageFramePath = "src/components/message-frame.tsx";
+
+const noDangerousHtml = defineRule({
+  meta: {
+    type: "problem",
+    docs: { description: "Forbid dangerouslySetInnerHTML; render mail in the sandboxed frame." },
+  },
+  create(context) {
+    return {
+      JSXAttribute(node) {
+        if (node.name.type === "JSXIdentifier" && node.name.name === "dangerouslySetInnerHTML") {
+          context.report({ node, message: "dangerouslySetInnerHTML is not allowed." });
+        }
+      },
+      Property(node) {
+        const { key } = node;
+        const named =
+          (key.type === "Identifier" && key.name === "dangerouslySetInnerHTML") ||
+          (key.type === "Literal" && key.value === "dangerouslySetInnerHTML");
+
+        if (named) {
+          context.report({ node, message: "dangerouslySetInnerHTML is not allowed." });
+        }
+      },
+    };
+  },
+});
+
+function literalAttributeValue(attribute: ESTree.JSXAttribute): string | null {
+  const { value } = attribute;
+
+  if (value?.type === "Literal" && typeof value.value === "string") {
+    return value.value;
+  }
+
+  if (
+    value?.type === "JSXExpressionContainer" &&
+    value.expression.type === "Literal" &&
+    typeof value.expression.value === "string"
+  ) {
+    return value.expression.value;
+  }
+
+  return null;
+}
+
+function attributeName(attribute: ESTree.JSXAttribute | ESTree.JSXSpreadAttribute): string | null {
+  if (attribute.type === "JSXAttribute" && attribute.name.type === "JSXIdentifier") {
+    return attribute.name.name;
+  }
+
+  return null;
+}
+
+const safeIframe = defineRule({
+  meta: {
+    type: "problem",
+    docs: {
+      description:
+        "Require a literal sandbox without allow-scripts on iframes, and srcDoc only in the message frame.",
+    },
+  },
+  create(context) {
+    const file = projectPath(context);
+
+    return {
+      JSXOpeningElement(node) {
+        if (node.name.type !== "JSXIdentifier" || node.name.name !== "iframe") {
+          return;
+        }
+
+        const sandbox = node.attributes.find((attribute) => attributeName(attribute) === "sandbox");
+        const sandboxValue =
+          sandbox?.type === "JSXAttribute" ? literalAttributeValue(sandbox) : null;
+
+        if (sandboxValue === null) {
+          context.report({ node, message: "iframe needs a literal sandbox attribute." });
+        } else if (sandboxValue.split(/\s+/).includes("allow-scripts")) {
+          context.report({ node, message: "iframe sandbox must never include allow-scripts." });
+        }
+
+        for (const attribute of node.attributes) {
+          if (attribute.type === "JSXSpreadAttribute") {
+            context.report({ node: attribute, message: "Do not spread props onto an iframe." });
+          } else if (attributeName(attribute) === "srcDoc" && file !== messageFramePath) {
+            context.report({
+              node: attribute,
+              message: `srcDoc is only allowed in ${messageFramePath}.`,
+            });
+          }
+        }
+      },
+    };
+  },
+});
+
 export default definePlugin({
   meta: { name: "eml" },
   rules: {
@@ -224,5 +320,7 @@ export default definePlugin({
     "route-private-imports": routePrivateImports,
     "no-effects-outside-hooks": noEffectsOutsideHooks,
     "max-one-use-state": maxOneUseState,
+    "no-dangerous-html": noDangerousHtml,
+    "safe-iframe": safeIframe,
   },
 });

@@ -10,7 +10,11 @@ import { cn } from "@/lib/utils";
 const LocationProvider = UNSAFE_LocationContext.Provider;
 
 function isOverlay(pathname: string): boolean {
-  return pathname === "/settings" || pathname.startsWith("/settings/");
+  return (
+    pathname === "/settings" ||
+    pathname.startsWith("/settings/") ||
+    pathname.startsWith("/threads/")
+  );
 }
 
 export function AppShell() {
