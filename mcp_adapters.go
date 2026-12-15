@@ -9,11 +9,24 @@ import (
 	"github.com/tahminator/eml/internal/service"
 )
 
-type mcpMessages struct {
-	messages *service.MessageService
+type messageAPI interface {
+	ListThreads(ctx context.Context, user domain.User, request service.ThreadListRequest) (service.ThreadPage, error)
+	Thread(ctx context.Context, user domain.User, threadID uuid.UUID) (domain.ThreadDetail, error)
+	Body(ctx context.Context, user domain.User, messageID uuid.UUID, loadImages bool) (domain.MessageBody, error)
+	UnreadCounts(ctx context.Context, user domain.User) ([]domain.UnreadCount, error)
 }
 
-func newMCPMessages(messages *service.MessageService) *mcpMessages {
+type draftAPI interface {
+	Create(ctx context.Context, user domain.User, start service.DraftStart) (domain.DraftDetail, error)
+	Get(ctx context.Context, user domain.User, draftID uuid.UUID) (domain.DraftDetail, error)
+	Save(ctx context.Context, user domain.User, draftID uuid.UUID, version int, content domain.DraftContent) (domain.DraftDetail, error)
+}
+
+type mcpMessages struct {
+	messages messageAPI
+}
+
+func newMCPMessages(messages messageAPI) *mcpMessages {
 	return &mcpMessages{messages: messages}
 }
 
@@ -45,10 +58,10 @@ func (m *mcpMessages) UnreadCounts(ctx context.Context, user domain.User) ([]dom
 }
 
 type mcpDrafts struct {
-	drafts *service.DraftService
+	drafts draftAPI
 }
 
-func newMCPDrafts(drafts *service.DraftService) *mcpDrafts {
+func newMCPDrafts(drafts draftAPI) *mcpDrafts {
 	return &mcpDrafts{drafts: drafts}
 }
 

@@ -58,17 +58,17 @@ func (t *toolset) createDraft(ctx context.Context, input CreateDraftInput) (Draf
 		return DraftOutput{}, err
 	}
 
-	to, err := parseAddresses("to", input.To)
+	to, err := parseAddresses("the to field", input.To)
 	if err != nil {
 		return DraftOutput{}, err
 	}
 
-	cc, err := parseAddresses("cc", input.Cc)
+	cc, err := parseAddresses("the cc field", input.Cc)
 	if err != nil {
 		return DraftOutput{}, err
 	}
 
-	bcc, err := parseAddresses("bcc", input.Bcc)
+	bcc, err := parseAddresses("the bcc field", input.Bcc)
 	if err != nil {
 		return DraftOutput{}, err
 	}
@@ -168,9 +168,9 @@ func applyDraftChanges(content *domain.DraftContent, input UpdateDraftInput) err
 		value  *[]string
 		target *[]domain.Address
 	}{
-		{"to", input.To, &content.To},
-		{"cc", input.Cc, &content.Cc},
-		{"bcc", input.Bcc, &content.Bcc},
+		{"the to field", input.To, &content.To},
+		{"the cc field", input.Cc, &content.Cc},
+		{"the bcc field", input.Bcc, &content.Bcc},
 	} {
 		if field.value == nil {
 			continue

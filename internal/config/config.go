@@ -159,7 +159,6 @@ func (c Config) validateSync() []error {
 
 	if c.Sync.WindowMax < 1 {
 		errs = append(errs, errors.New("SYNC_WINDOW_MAX must be at least 1"))
-
 	}
 
 	return errs

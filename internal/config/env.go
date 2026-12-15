@@ -63,7 +63,6 @@ func (e *envReader) integer(key string, fallback int) int {
 	}
 
 	return value
-
 }
 
 func (e *envReader) list(key string, fallback []string) []string {
