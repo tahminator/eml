@@ -41,7 +41,7 @@ export function NotificationsSection() {
   return (
     <ListSection
       header="Notifications"
-      footer="Previews hide the sender and subject on your lock screen when off. Mailboxes you turn off never notify, on any device."
+      footer="Turn off previews to hide the sender and subject on your lock screen. A mailbox you turn off stays silent on every device."
     >
       <NotificationRows status={status} />
     </ListSection>
