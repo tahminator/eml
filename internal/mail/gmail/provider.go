@@ -12,20 +12,38 @@ import (
 	"google.golang.org/api/option"
 
 	"github.com/tahminator/eml/internal/mail"
+	"github.com/tahminator/eml/internal/mail/mime"
 )
 
 type Provider struct {
-	oauth *OAuth
+	oauth   *OAuth
+	options []option.ClientOption
+	build   func(message mail.Outgoing, options mime.Options) ([]byte, error)
 }
 
 func NewProvider(oauth *OAuth) *Provider {
-	return &Provider{oauth: oauth}
+	return &Provider{oauth: oauth, build: mime.Build}
+}
+
+func (p *Provider) service(ctx context.Context, account mail.Account) (*gmailapi.Service, error) {
+	var options []option.ClientOption
+
+	if p.oauth != nil {
+		options = append(options, option.WithTokenSource(p.oauth.tokenSource(ctx, account.RefreshToken)))
+	}
+
+	service, err := gmailapi.NewService(ctx, append(options, p.options...)...)
+	if err != nil {
+		return nil, fmt.Errorf("create gmail client: %w", err)
+	}
+
+	return service, nil
 }
 
 func (p *Provider) Verify(ctx context.Context, account mail.Account) (mail.Identity, error) {
-	service, err := gmailapi.NewService(ctx, option.WithTokenSource(p.oauth.tokenSource(ctx, account.RefreshToken)))
+	service, err := p.service(ctx, account)
 	if err != nil {
-		return mail.Identity{}, fmt.Errorf("create gmail client: %w", err)
+		return mail.Identity{}, err
 	}
 
 	profile, err := service.Users.GetProfile("me").Context(ctx).Do()
@@ -50,4 +68,18 @@ func classify(err error) error {
 	}
 
 	return fmt.Errorf("%w: gmail: %w", mail.ErrUnavailable, err)
+}
+
+func isNotFound(err error) bool {
+	var apiErr *googleapi.Error
+
+	return errors.As(err, &apiErr) && apiErr.Code == http.StatusNotFound
+}
+
+func classifyMessage(err error) error {
+	if isNotFound(err) {
+		return fmt.Errorf("%w: gmail answered HTTP 404", mail.ErrNotFound)
+	}
+
+	return classify(err)
 }
