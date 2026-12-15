@@ -31,6 +31,7 @@ type ThreadRepository interface {
 
 type MessageRepository interface {
 	Upsert(ctx context.Context, userID, mailboxID uuid.UUID, messages []domain.SyncedMessage) error
+	ListExternalIDs(ctx context.Context, userID, mailboxID uuid.UUID) ([]string, error)
 	ApplyFlags(ctx context.Context, userID, mailboxID uuid.UUID, updates []domain.FlagUpdate) error
 	DeleteByExternalIDs(ctx context.Context, userID, mailboxID uuid.UUID, externalIDs []string) error
 	DeleteExcept(ctx context.Context, userID, mailboxID uuid.UUID, keepExternalIDs []string) error

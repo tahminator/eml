@@ -681,3 +681,48 @@ func TestSyncSchedulerRejectsABadSchedule(t *testing.T) {
 		t.Fatal("expected an error")
 	}
 }
+
+func TestSyncMailboxResumesPartialInitialSync(t *testing.T) {
+	f := newSyncFixture(t)
+	first := remoteMessage("m1", "First", fixedNow.Add(-2*time.Hour))
+	second := remoteMessage("m2", "Second", fixedNow.Add(-time.Hour))
+
+	calls := 0
+	f.provider.sync = func(ctx context.Context, request mail.SyncRequest, sink mail.SyncSink) (mail.SyncCursor, error) {
+		calls++
+
+		if err := sink.Folders(ctx, remoteFolders()); err != nil {
+			return mail.SyncCursor{}, err
+		}
+
+		if calls == 1 {
+			if err := sink.Messages(ctx, []mail.RemoteMessage{first}); err != nil {
+				return mail.SyncCursor{}, err
+			}
+
+			return mail.SyncCursor{}, mail.ErrUnavailable
+		}
+
+		if _, ok := request.KnownExternalIDs["m1"]; !ok {
+			t.Fatalf("expected m1 in KnownExternalIDs, got %+v", request.KnownExternalIDs)
+		}
+
+		if err := sink.Messages(ctx, []mail.RemoteMessage{second}); err != nil {
+			return mail.SyncCursor{}, err
+		}
+
+		return mail.SyncCursor{HistoryID: ptrTo("100")}, nil
+	}
+
+	if err := f.service.SyncMailbox(context.Background(), f.user, f.mailbox.ID); !errors.Is(err, mail.ErrUnavailable) {
+		t.Fatalf("first sync err = %v", err)
+	}
+
+	if err := f.service.SyncMailbox(context.Background(), f.user, f.mailbox.ID); err != nil {
+		t.Fatalf("second sync err = %v", err)
+	}
+
+	if len(f.store.messages) != 2 {
+		t.Fatalf("messages = %d, want 2: %+v", len(f.store.messages), f.store.messages)
+	}
+}

@@ -242,6 +242,16 @@ func (m *memMessages) Upsert(_ context.Context, _, _ uuid.UUID, messages []domai
 	return nil
 }
 
+func (m *memMessages) ListExternalIDs(_ context.Context, _, _ uuid.UUID) ([]string, error) {
+	ids := make([]string, 0, len(m.store.messages))
+
+	for id := range m.store.messages {
+		ids = append(ids, id)
+	}
+
+	return ids, nil
+}
+
 func (m *memMessages) ApplyFlags(_ context.Context, _, _ uuid.UUID, updates []domain.FlagUpdate) error {
 	m.store.log.add("messages.ApplyFlags")
 	m.store.flagCalls = append(m.store.flagCalls, updates)

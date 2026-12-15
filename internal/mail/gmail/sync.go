@@ -17,9 +17,13 @@ import (
 const (
 	listPageSize  = 500
 	sinkChunkSize = 100
-	fetchWorkers  = 4
+	fetchWorkers  = 2
 	maxRetries    = 3
-	retryBaseWait = 250 * time.Millisecond
+)
+
+var (
+	fetchInterval = 65 * time.Millisecond
+	retryBaseWait = time.Second
 )
 
 func retry[T any](ctx context.Context, fn func() (T, error)) (T, error) {
@@ -43,7 +47,7 @@ func retry[T any](ctx context.Context, fn func() (T, error)) (T, error) {
 		case <-timer.C:
 		}
 
-		wait *= 2
+		wait *= 3
 	}
 
 	var zero T
@@ -82,11 +86,29 @@ func fullSync(ctx context.Context, service *gmailapi.Service, request mail.SyncR
 		return mail.SyncCursor{}, err
 	}
 
+	if len(request.KnownExternalIDs) > 0 {
+		ids = filterUnknown(ids, request.KnownExternalIDs)
+	}
+
 	if _, err := fetchAndSink(ctx, service, ids, folders, sink); err != nil {
 		return mail.SyncCursor{}, err
 	}
 
 	return mail.SyncCursor{HistoryID: &historyID}, nil
+}
+
+func filterUnknown(ids []string, known map[string]struct{}) []string {
+	filtered := make([]string, 0, len(ids))
+
+	for _, id := range ids {
+		if _, ok := known[id]; ok {
+			continue
+		}
+
+		filtered = append(filtered, id)
+	}
+
+	return filtered
 }
 
 func listMessageIDs(ctx context.Context, service *gmailapi.Service, request mail.SyncRequest) ([]string, error) {
@@ -141,10 +163,28 @@ func listMessageIDs(ctx context.Context, service *gmailapi.Service, request mail
 func fetchAll(ctx context.Context, ids []string, fetch func(ctx context.Context, id string) (*gmailapi.Message, error)) ([]*gmailapi.Message, []string, error) {
 	messages := make([]*gmailapi.Message, len(ids))
 
+	var ticker *time.Ticker
+
+	if fetchInterval > 0 {
+		ticker = time.NewTicker(fetchInterval)
+		defer ticker.Stop()
+	}
+
 	group, groupCtx := errgroup.WithContext(ctx)
 	group.SetLimit(fetchWorkers)
 
 	for i, id := range ids {
+		if ticker != nil && i > 0 {
+			select {
+			case <-groupCtx.Done():
+			case <-ticker.C:
+			}
+		}
+
+		if groupCtx.Err() != nil {
+			break
+		}
+
 		group.Go(func() error {
 			message, err := fetch(groupCtx, id)
 			if isNotFound(err) {

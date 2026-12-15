@@ -15,25 +15,24 @@ export function ReauthBanner({ mailboxes }: { mailboxes: Mailbox[] }) {
   return (
     <div className="flex flex-col gap-2">
       {broken.map((mailbox) => (
-        <Alert
+        <Link
           key={mailbox.id}
-          variant="destructive"
-          className="has-[>svg]:grid-cols-[auto_1fr_auto]"
+          to={mailboxPath(mailbox.id)}
+          state={{ backLabel: "Inbox" }}
+          className="block rounded-[20px] transition-opacity outline-none focus-visible:ring-4 focus-visible:ring-ring/35 active:opacity-75"
         >
-          <TriangleAlertIcon aria-hidden="true" />
-          <AlertTitle>
-            <Link to={mailboxPath(mailbox.id)} state={{ backLabel: "Inbox" }} className="block">
-              Reconnect {mailboxTitle(mailbox)}
-            </Link>
-          </AlertTitle>
-          <ChevronRightIcon
-            aria-hidden="true"
-            className="row-span-2 size-4 self-center text-muted-foreground"
-          />
-          <AlertDescription className="col-start-2">
-            Sign in again to keep getting mail.
-          </AlertDescription>
-        </Alert>
+          <Alert variant="destructive" className="has-[>svg]:grid-cols-[auto_1fr_auto]">
+            <TriangleAlertIcon aria-hidden="true" />
+            <AlertTitle>Reconnect {mailboxTitle(mailbox)}</AlertTitle>
+            <ChevronRightIcon
+              aria-hidden="true"
+              className="row-span-2 size-4 self-center text-muted-foreground"
+            />
+            <AlertDescription className="col-start-2">
+              Sign in again to keep getting mail.
+            </AlertDescription>
+          </Alert>
+        </Link>
       ))}
     </div>
   );

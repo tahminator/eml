@@ -40,24 +40,36 @@ seen AS (
     SELECT
         lower(r.value ->> 'email') AS email,
         coalesce(r.value ->> 'name', '') AS name,
-        s.received_at AS at
+        s.received_at AS at,
+        2.0::float8 AS weight
     FROM sent AS s
     CROSS JOIN LATERAL jsonb_array_elements(s.recipients) AS r (value)
     UNION ALL
     SELECT
         lower(m.from_email),
         coalesce(m.from_name, ''),
-        m.received_at
+        m.received_at,
+        1.0::float8 AS weight
     FROM messages AS m
     WHERE m.user_id = $1
       AND m.from_email <> ''
+      AND NOT EXISTS (SELECT 1 FROM sent AS s WHERE s.id = m.id)
+    UNION ALL
+    SELECT
+        lower(r.value ->> 'email') AS email,
+        coalesce(r.value ->> 'name', '') AS name,
+        m.received_at AS at,
+        0.25::float8 AS weight
+    FROM messages AS m
+    CROSS JOIN LATERAL jsonb_array_elements(m."to" || m.cc) AS r (value)
+    WHERE m.user_id = $1
       AND NOT EXISTS (SELECT 1 FROM sent AS s WHERE s.id = m.id)
 ),
 ranked AS (
     SELECT
         s.email,
         (array_agg(s.name ORDER BY s.at DESC) FILTER (WHERE s.name <> ''))[1] AS name,
-        sum(1.0 / (1.0 + extract(epoch FROM now() - s.at) / 2592000.0)) AS score
+        sum(s.weight / (1.0 + extract(epoch FROM now() - s.at) / 2592000.0)) AS score
     FROM seen AS s
     WHERE s.email <> ''
       AND s.email NOT IN (

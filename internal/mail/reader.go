@@ -37,10 +37,11 @@ type SyncCursor struct {
 }
 
 type SyncRequest struct {
-	Cursor SyncCursor
-	Since  time.Time
-	Max    int
-	Full   bool
+	Cursor           SyncCursor
+	Since            time.Time
+	Max              int
+	Full             bool
+	KnownExternalIDs map[string]struct{}
 }
 
 type RemoteFolder struct {

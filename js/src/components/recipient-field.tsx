@@ -80,6 +80,33 @@ function SuggestionList({ id, suggestions, active, onPick }: SuggestionListProps
   );
 }
 
+interface SuggestionPopoverProps {
+  id: string;
+  suggestions: Contact[];
+  active: number;
+  onPick: (contact: Contact) => void;
+}
+
+function SuggestionPopover({ id, suggestions, active, onPick }: SuggestionPopoverProps) {
+  return (
+    <PopoverContent
+      align="start"
+      className="w-(--radix-popover-trigger-width) gap-0 p-1"
+      onOpenAutoFocus={(event) => {
+        event.preventDefault();
+      }}
+      onInteractOutside={(event) => {
+        event.preventDefault();
+      }}
+      onEscapeKeyDown={(event) => {
+        event.preventDefault();
+      }}
+    >
+      <SuggestionList id={id} suggestions={suggestions} active={active} onPick={onPick} />
+    </PopoverContent>
+  );
+}
+
 interface RecipientFieldProps {
   label: string;
   recipients: Recipient[];
@@ -93,14 +120,16 @@ export function RecipientField({ label, recipients, onChange, action }: Recipien
   const input = useRecipientInput(recipients, onChange);
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-2">
-        <Label htmlFor={id}>{label}</Label>
-        {action}
-      </div>
-      <Popover open={input.open}>
-        <PopoverAnchor asChild>
-          <div className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-xl bg-input px-2 py-1 transition-shadow focus-within:ring-4 focus-within:ring-ring/35">
+    <Popover open={input.open}>
+      <PopoverAnchor asChild>
+        <div className="relative flex min-h-12 items-start gap-3 px-4 py-2 not-first:before:absolute not-first:before:top-0 not-first:before:right-4 not-first:before:left-4 not-first:before:h-px not-first:before:bg-border">
+          <Label
+            htmlFor={id}
+            className="w-14 shrink-0 pt-2 type-subheadline font-normal text-muted-foreground"
+          >
+            {label}
+          </Label>
+          <div className="flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-1.5 py-0.5">
             {recipients.length === 0 ? null : (
               <ul aria-label={`${label} recipients`} className="contents">
                 {recipients.map((recipient, index) => (
@@ -130,7 +159,7 @@ export function RecipientField({ label, recipients, onChange, action }: Recipien
                 input.open && input.active >= 0 ? `${listId}-${input.active}` : undefined
               }
               value={input.text}
-              className="h-7 min-w-24 flex-1 bg-transparent px-1 type-body outline-none"
+              className="h-7 min-w-20 flex-1 bg-transparent type-body outline-none"
               onChange={(event) => {
                 input.onTextChange(event.target.value);
               }}
@@ -140,28 +169,17 @@ export function RecipientField({ label, recipients, onChange, action }: Recipien
               onBlur={input.onBlur}
             />
           </div>
-        </PopoverAnchor>
-        <PopoverContent
-          align="start"
-          className="w-(--radix-popover-trigger-width) gap-0 p-1"
-          onOpenAutoFocus={(event) => {
-            event.preventDefault();
-          }}
-          onInteractOutside={(event) => {
-            event.preventDefault();
-          }}
-          onEscapeKeyDown={(event) => {
-            event.preventDefault();
-          }}
-        >
-          <SuggestionList
-            id={listId}
-            suggestions={input.suggestions}
-            active={input.active}
-            onPick={input.pick}
-          />
-        </PopoverContent>
-      </Popover>
-    </div>
+          {action === undefined || action === null ? null : (
+            <div className="shrink-0 pt-0.5">{action}</div>
+          )}
+        </div>
+      </PopoverAnchor>
+      <SuggestionPopover
+        id={listId}
+        suggestions={input.suggestions}
+        active={input.active}
+        onPick={input.pick}
+      />
+    </Popover>
   );
 }

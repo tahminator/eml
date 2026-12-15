@@ -107,14 +107,16 @@ export function AttachmentList({
       />
       <div>
         <Button
+          type="button"
           variant="secondary"
-          size="icon-lg"
           aria-label="Attach files"
+          className="h-10 rounded-full bg-card px-4 text-foreground hover:bg-card/80"
           onClick={() => {
             inputRef.current?.click();
           }}
         >
           <PaperclipIcon />
+          Attach
         </Button>
       </div>
     </div>

@@ -1,4 +1,4 @@
-import { SendIcon } from "lucide-react";
+import { ArrowUpIcon } from "lucide-react";
 
 import { ComposeHeader } from "@/app/compose/_components/compose-header";
 import { DiscardButton } from "@/app/compose/_components/discard-button";
@@ -39,7 +39,7 @@ export function ComposerHeader({
       }
       trailing={
         <Button size="icon-lg" aria-label="Send" disabled={!canSend} onClick={onSend}>
-          <SendIcon />
+          <ArrowUpIcon strokeWidth={2.25} />
         </Button>
       }
     />

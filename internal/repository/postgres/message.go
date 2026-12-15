@@ -317,6 +317,27 @@ func (r *MessageRepository) SaveAttachments(ctx context.Context, userID, message
 	return nil
 }
 
+const listMessageExternalIDs = `
+SELECT external_id
+FROM messages
+WHERE user_id = $1
+  AND mailbox_id = $2;
+`
+
+func (r *MessageRepository) ListExternalIDs(ctx context.Context, userID, mailboxID uuid.UUID) ([]string, error) {
+	rows, err := r.pool.Query(ctx, listMessageExternalIDs, userID, mailboxID)
+	if err != nil {
+		return nil, fmt.Errorf("list message external ids: %w", err)
+	}
+
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, fmt.Errorf("collect message external ids: %w", err)
+	}
+
+	return ids, nil
+}
+
 const applyMessageFlags = `
 UPDATE messages
 SET is_read    = COALESCE($4, is_read),

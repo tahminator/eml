@@ -28,10 +28,11 @@ async function deliver(job: PendingSend) {
 
     toast.success("Sent", { id, duration: resultDurationMs });
   } catch (error) {
-    toast.error(errorMessage(error), {
+    toast.error("Couldn’t send", {
       id,
+      description: errorMessage(error),
       duration: Infinity,
-      action: { label: "Open draft", onClick: job.openDraft },
+      action: { label: "Edit draft", onClick: job.openDraft },
     });
   }
 }
@@ -84,8 +85,9 @@ export function startPendingSend(job: PendingSend) {
 
   pending.set(job.draftId, { timer, job });
 
-  toast("Sending…", {
+  toast("Message queued", {
     id: toastId(job.draftId),
+    description: "Sending in 5 seconds",
     duration: Infinity,
     action: {
       label: "Undo",

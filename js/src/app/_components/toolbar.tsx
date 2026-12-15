@@ -35,6 +35,7 @@ export function Toolbar() {
               <PencilIcon />
             </Link>
           </Button>
+          <span aria-hidden="true" className="h-5 w-px bg-foreground/15" />
           <Button variant="ghost" size="icon-lg" className="text-foreground" asChild>
             <Link
               to="/settings"

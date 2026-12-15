@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 	"uuid"
@@ -288,6 +289,15 @@ func (s *SyncService) sync(ctx context.Context, open OpenMailbox) error {
 		Full:   state.SyncedAt == nil,
 	}
 
+	if request.Full {
+		known, err := s.knownExternalIDs(ctx, userID, mailboxID)
+		if err != nil {
+			return err
+		}
+
+		request.KnownExternalIDs = known
+	}
+
 	run := newSyncRun(s, userID, mailboxID, folders)
 
 	cursor, err := s.provide(ctx, open, request, run)
@@ -305,7 +315,8 @@ func (s *SyncService) sync(ctx context.Context, open OpenMailbox) error {
 	}
 
 	if request.Full {
-		if err := s.messages.DeleteExcept(ctx, userID, mailboxID, run.seenIDs()); err != nil {
+		keep := keepIDs(run.seenIDs(), request.KnownExternalIDs)
+		if err := s.messages.DeleteExcept(ctx, userID, mailboxID, keep); err != nil {
 			return fmt.Errorf("delete messages gone from the server: %w", err)
 		}
 	}
@@ -383,4 +394,38 @@ func cursorOf(state domain.MailboxSyncState, folders []domain.Folder) mail.SyncC
 	}
 
 	return cursor
+}
+
+func (s *SyncService) knownExternalIDs(ctx context.Context, userID, mailboxID uuid.UUID) (map[string]struct{}, error) {
+	existing, err := s.messages.ListExternalIDs(ctx, userID, mailboxID)
+	if err != nil {
+		return nil, fmt.Errorf("load synced message ids: %w", err)
+	}
+
+	if len(existing) == 0 {
+		return nil, nil
+	}
+
+	known := make(map[string]struct{}, len(existing))
+	for _, id := range existing {
+		known[id] = struct{}{}
+	}
+
+	return known, nil
+}
+
+func keepIDs(seen []string, known map[string]struct{}) []string {
+	if len(known) == 0 {
+		return seen
+	}
+
+	out := slices.Clone(seen)
+
+	for id := range known {
+		if !slices.Contains(seen, id) {
+			out = append(out, id)
+		}
+	}
+
+	return out
 }

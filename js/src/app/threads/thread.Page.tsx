@@ -3,7 +3,7 @@ import { Navigate, useParams } from "react-router";
 import { ThreadDetail } from "@/app/threads/_components/thread-detail";
 import { DetailPanel } from "@/components/detail-panel";
 import { ErrorState } from "@/components/error-state";
-import { MessageListSkeleton } from "@/components/skeletons";
+import { ThreadDetailSkeleton } from "@/components/skeletons";
 import { useBackLabel } from "@/lib/hooks/use-back-label";
 import { useThread } from "@/lib/queries/threads";
 
@@ -20,7 +20,7 @@ function ThreadView({ threadId }: { threadId: string }) {
       {thread.isError ? (
         <ErrorState error={thread.error} onRetry={thread.refetch} />
       ) : (
-        <MessageListSkeleton groups={1} />
+        <ThreadDetailSkeleton />
       )}
     </DetailPanel>
   );

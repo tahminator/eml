@@ -44,7 +44,7 @@ export function ComposeEditor({ initialHtml, onChange }: ComposeEditorProps) {
         aria-label="Message"
         tabIndex={0}
         spellCheck
-        className="min-h-64 rounded-xl bg-input px-3 py-2.5 type-body transition-shadow outline-none focus-visible:ring-4 focus-visible:ring-ring/35 [&_a]:text-primary [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:min-h-[1lh] [&_ul]:list-disc [&_ul]:pl-6"
+        className="min-h-72 rounded-[26px] bg-card px-4 py-3.5 type-body transition-shadow outline-none focus-visible:ring-4 focus-visible:ring-ring/25 [&_a]:text-primary [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:min-h-[1lh] [&_ul]:list-disc [&_ul]:pl-6"
         onInput={emit}
         onPaste={(event) => {
           if (pasteInto(event.currentTarget, event.clipboardData)) {

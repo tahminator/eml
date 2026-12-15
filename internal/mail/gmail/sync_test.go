@@ -16,6 +16,11 @@ import (
 	"github.com/tahminator/eml/internal/mail"
 )
 
+func init() {
+	fetchInterval = 0
+	retryBaseWait = 0
+}
+
 var testLabels = []*gmailapi.Label{
 	{Id: "INBOX", Name: "INBOX", Type: "system"},
 	{Id: "SENT", Name: "SENT", Type: "system"},
@@ -415,5 +420,47 @@ func TestSyncRetriesTransientRateLimit(t *testing.T) {
 
 	if attempts != 2 || len(sink.messages) != 1 {
 		t.Fatalf("attempts=%d messages=%d", attempts, len(sink.messages))
+	}
+}
+
+func TestFullSyncSkipsKnownExternalIDs(t *testing.T) {
+	fake := newFakeGmail()
+	serveLabels(fake)
+
+	fake.handle("GET /gmail/v1/users/me/profile", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, gmailapi.Profile{EmailAddress: "me@example.com", HistoryId: 500})
+	})
+
+	fake.handle("GET /gmail/v1/users/me/messages", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, gmailapi.ListMessagesResponse{
+			Messages: []*gmailapi.Message{{Id: "m1"}, {Id: "m2"}},
+		})
+	})
+
+	var fetched []string
+
+	fake.handle("GET /gmail/v1/users/me/messages/{id}", func(w http.ResponseWriter, r *http.Request) {
+		id := r.PathValue("id")
+		fetched = append(fetched, id)
+		writeJSON(w, metadataMessage(id, "INBOX"))
+	})
+
+	sink := &fakeSink{}
+
+	request := mail.SyncRequest{
+		Full:             true,
+		KnownExternalIDs: map[string]struct{}{"m1": {}},
+	}
+
+	if _, err := fake.provider(t).Sync(context.Background(), mail.Account{}, request, sink); err != nil {
+		t.Fatalf("Sync: %v", err)
+	}
+
+	if !slices.Equal(fetched, []string{"m2"}) {
+		t.Fatalf("fetched = %v, want [m2]", fetched)
+	}
+
+	if len(sink.messages) != 1 || sink.messages[0].ExternalID != "m2" {
+		t.Fatalf("messages = %+v", sink.messages)
 	}
 }
