@@ -33,87 +33,120 @@ var headerSection = &imapv2.FetchItemBodySection{
 	Peek:         true,
 }
 
-type collector struct {
-	messages  map[string]*mail.RemoteMessage
-	order     []string
-	changes   map[string]*mail.FlagChange
-	changeIDs []string
+type messageState struct {
+	folders []mail.FolderMembership
+	read    bool
+	starred bool
 }
 
-func newCollector() *collector {
-	return &collector{messages: map[string]*mail.RemoteMessage{}, changes: map[string]*mail.FlagChange{}}
+type syncAccumulator struct {
+	seenNew map[string]struct{}
+	states  map[string]*messageState
+	changes map[string]*mail.FlagChange
 }
 
-func (c *collector) addMessage(message mail.RemoteMessage) {
-	existing, ok := c.messages[message.ExternalID]
-	if !ok {
-		c.messages[message.ExternalID] = &message
-		c.order = append(c.order, message.ExternalID)
-
-		return
-	}
-
-	existing.Folders = append(existing.Folders, message.Folders...)
-	existing.IsRead = existing.IsRead || message.IsRead
-	existing.IsStarred = existing.IsStarred || message.IsStarred
-}
-
-func (c *collector) addChange(change mail.FlagChange) {
-	existing, ok := c.changes[change.ExternalID]
-	if !ok {
-		c.changes[change.ExternalID] = &change
-		c.changeIDs = append(c.changeIDs, change.ExternalID)
-
-		return
-	}
-
-	existing.Folders = append(existing.Folders, change.Folders...)
-
-	if existing.IsRead != nil && change.IsRead != nil {
-		read := *existing.IsRead || *change.IsRead
-		existing.IsRead = &read
-	}
-
-	if existing.IsStarred != nil && change.IsStarred != nil {
-		starred := *existing.IsStarred || *change.IsStarred
-		existing.IsStarred = &starred
+func newSyncAccumulator() *syncAccumulator {
+	return &syncAccumulator{
+		seenNew: map[string]struct{}{},
+		states:  map[string]*messageState{},
+		changes: map[string]*mail.FlagChange{},
 	}
 }
 
-func (c *collector) flush(ctx context.Context, sink mail.SyncSink) error {
-	for batch := range slices.Chunk(c.order, sinkBatch) {
-		messages := make([]mail.RemoteMessage, 0, len(batch))
+func mergeMemberships(existing, added []mail.FolderMembership) []mail.FolderMembership {
+	result := slices.Clone(existing)
 
-		for _, id := range batch {
-			messages = append(messages, *c.messages[id])
-		}
+	for _, member := range added {
+		seen := false
 
-		if err := sink.Messages(ctx, messages); err != nil {
-			return err
-		}
-	}
+		for i := range result {
+			if result[i].FolderExternalID == member.FolderExternalID {
+				result[i] = member
+				seen = true
 
-	for batch := range slices.Chunk(c.changeIDs, sinkBatch) {
-		changes := make([]mail.FlagChange, 0, len(batch))
-
-		for _, id := range batch {
-			if _, isNew := c.messages[id]; isNew {
-				continue
+				break
 			}
-
-			changes = append(changes, *c.changes[id])
 		}
 
-		if len(changes) == 0 {
-			continue
-		}
-
-		if err := sink.Flags(ctx, changes); err != nil {
-			return err
+		if !seen {
+			result = append(result, member)
 		}
 	}
 
-	return nil
+	return result
+}
+
+func (a *syncAccumulator) recordMessage(message *mail.RemoteMessage) {
+	a.seenNew[message.ExternalID] = struct{}{}
+
+	state, ok := a.states[message.ExternalID]
+	if !ok {
+		state = &messageState{
+			folders: slices.Clone(message.Folders),
+			read:    message.IsRead,
+			starred: message.IsStarred,
+		}
+		a.states[message.ExternalID] = state
+
+		return
+	}
+
+	state.folders = mergeMemberships(state.folders, message.Folders)
+	state.read = state.read || message.IsRead
+	state.starred = state.starred || message.IsStarred
+
+	message.Folders = slices.Clone(state.folders)
+	message.IsRead = state.read
+	message.IsStarred = state.starred
+}
+
+func (a *syncAccumulator) recordChange(change mail.FlagChange) mail.FlagChange {
+	state, ok := a.states[change.ExternalID]
+	if !ok {
+		state = &messageState{folders: slices.Clone(change.Folders)}
+		a.states[change.ExternalID] = state
+	} else {
+		state.folders = mergeMemberships(state.folders, change.Folders)
+		change.Folders = slices.Clone(state.folders)
+	}
+
+	prior, hadPrior := a.changes[change.ExternalID]
+	if !hadPrior {
+		copyChange := change
+		a.changes[change.ExternalID] = &copyChange
+
+		return change
+	}
+
+	if prior.IsRead != nil && change.IsRead != nil {
+		read := *prior.IsRead || *change.IsRead
+		change.IsRead = &read
+		prior.IsRead = &read
+	}
+
+	if prior.IsStarred != nil && change.IsStarred != nil {
+		starred := *prior.IsStarred || *change.IsStarred
+		change.IsStarred = &starred
+		prior.IsStarred = &starred
+	}
+
+	prior.Folders = slices.Clone(change.Folders)
+
+	return change
+}
+
+func syncFoldersInOrder(listed []listedFolder) []listedFolder {
+	var ordered []listedFolder
+
+	for _, role := range syncedRoles {
+		for _, folder := range listed {
+			if !folder.virtual && folder.role == role {
+				ordered = append(ordered, folder)
+			}
+		}
+	}
+
+	return ordered
 }
 
 func (p *Provider) Sync(ctx context.Context, account mail.Account, request mail.SyncRequest, sink mail.SyncSink) (mail.SyncCursor, error) {
@@ -139,21 +172,17 @@ func (p *Provider) Sync(ctx context.Context, account mail.Account, request mail.
 		previous[cursor.ExternalID] = cursor
 	}
 
-	out := newCollector()
+	acc := newSyncAccumulator()
 	cursor := mail.SyncCursor{}
 
-	for _, folder := range listed {
-		if folder.virtual || !slices.Contains(syncedRoles, folder.role) {
-			continue
-		}
-
+	for _, folder := range syncFoldersInOrder(listed) {
 		var prior *mail.FolderCursor
 
 		if value, ok := previous[folder.name]; ok {
 			prior = &value
 		}
 
-		folderCursor, err := s.syncFolder(folder, request, prior, out)
+		folderCursor, err := s.syncFolder(ctx, folder, request, prior, acc, sink)
 		if err != nil {
 			return mail.SyncCursor{}, err
 		}
@@ -161,14 +190,17 @@ func (p *Provider) Sync(ctx context.Context, account mail.Account, request mail.
 		cursor.Folders = append(cursor.Folders, folderCursor)
 	}
 
-	if err := out.flush(ctx, sink); err != nil {
-		return mail.SyncCursor{}, err
-	}
-
 	return cursor, nil
 }
 
-func (s *session) syncFolder(folder listedFolder, request mail.SyncRequest, prior *mail.FolderCursor, out *collector) (mail.FolderCursor, error) {
+func (s *session) syncFolder(
+	ctx context.Context,
+	folder listedFolder,
+	request mail.SyncRequest,
+	prior *mail.FolderCursor,
+	acc *syncAccumulator,
+	sink mail.SyncSink,
+) (mail.FolderCursor, error) {
 	selected, err := s.selectFolder(folder.name, true)
 	if err != nil {
 		return mail.FolderCursor{}, err
@@ -184,9 +216,9 @@ func (s *session) syncFolder(folder listedFolder, request mail.SyncRequest, prio
 	var newest imapv2.UID
 
 	if incremental {
-		newest, err = s.syncIncremental(folder.name, selected, validity, lastUID, prior, request, out)
+		newest, err = s.syncIncremental(ctx, folder.name, selected, validity, lastUID, prior, request, acc, sink)
 	} else {
-		newest, err = s.syncWindow(folder.name, validity, request, out)
+		newest, err = s.syncWindow(ctx, folder.name, validity, request, acc, sink)
 	}
 
 	if err != nil {
@@ -247,42 +279,72 @@ func (s *session) windowUIDs(request mail.SyncRequest) ([]imapv2.UID, error) {
 	return uids, nil
 }
 
-func (s *session) syncWindow(name, validity string, request mail.SyncRequest, out *collector) (imapv2.UID, error) {
+func (s *session) syncWindow(
+	ctx context.Context,
+	name, validity string,
+	request mail.SyncRequest,
+	acc *syncAccumulator,
+	sink mail.SyncSink,
+) (imapv2.UID, error) {
 	uids, err := s.windowUIDs(request)
 	if err != nil || len(uids) == 0 {
 		return 0, err
 	}
 
-	if err := s.fetchNew(name, validity, imapv2.UIDSetNum(uids...), 0, out); err != nil {
-		return 0, err
+	for chunk := range slices.Chunk(uids, sinkBatch) {
+		if err := s.fetchNew(ctx, name, validity, imapv2.UIDSetNum(chunk...), 0, acc, sink); err != nil {
+			return 0, err
+		}
 	}
 
 	return uids[len(uids)-1], nil
 }
 
-func (s *session) syncIncremental(name string, selected *imapv2.SelectData, validity string, last imapv2.UID, prior *mail.FolderCursor, request mail.SyncRequest, out *collector) (imapv2.UID, error) {
+func (s *session) syncIncremental(
+	ctx context.Context,
+	name string,
+	selected *imapv2.SelectData,
+	validity string,
+	last imapv2.UID,
+	prior *mail.FolderCursor,
+	request mail.SyncRequest,
+	acc *syncAccumulator,
+	sink mail.SyncSink,
+) (imapv2.UID, error) {
 	var newest imapv2.UID
 
-	if selected.UIDNext == 0 || selected.UIDNext > last+1 {
+	if (selected.UIDNext == 0 && selected.NumMessages > 0) || selected.UIDNext > last+1 {
 		var set imapv2.UIDSet
 
 		set.AddRange(last+1, 0)
 
-		if err := s.fetchNew(name, validity, set, last, out); err != nil {
+		if err := s.fetchNew(ctx, name, validity, set, last, acc, sink); err != nil {
 			return 0, err
 		}
 
-		newest = selected.UIDNext - 1
+		if selected.UIDNext > 0 {
+			newest = selected.UIDNext - 1
+		}
 	}
 
 	if last == 0 {
 		return newest, nil
 	}
 
-	return newest, s.syncFlags(name, selected, validity, last, prior, request, out)
+	return newest, s.syncFlags(ctx, name, selected, validity, last, prior, request, acc, sink)
 }
 
-func (s *session) syncFlags(name string, selected *imapv2.SelectData, validity string, last imapv2.UID, prior *mail.FolderCursor, request mail.SyncRequest, out *collector) error {
+func (s *session) syncFlags(
+	ctx context.Context,
+	name string,
+	selected *imapv2.SelectData,
+	validity string,
+	last imapv2.UID,
+	prior *mail.FolderCursor,
+	request mail.SyncRequest,
+	acc *syncAccumulator,
+	sink mail.SyncSink,
+) error {
 	options := &imapv2.FetchOptions{UID: true, Flags: true, Envelope: true, BodySection: []*imapv2.FetchItemBodySection{headerSection}}
 
 	var set imapv2.UIDSet
@@ -310,20 +372,40 @@ func (s *session) syncFlags(name string, selected *imapv2.SelectData, validity s
 		return s.fail("fetch flags", err)
 	}
 
+	changes := make([]mail.FlagChange, 0, min(len(buffers), sinkBatch))
+
 	for _, buffer := range buffers {
 		if buffer.UID == 0 || buffer.UID > last {
 			continue
 		}
 
 		header := parseHeaderFields(buffer.FindBodySection(headerSection))
-		read, starred := flagState(buffer.Flags)
+		external := externalID(header.messageID(buffer.Envelope), name, validity, buffer.UID)
 
-		out.addChange(mail.FlagChange{
-			ExternalID: externalID(header.messageID(buffer.Envelope), name, validity, buffer.UID),
+		if _, isNew := acc.seenNew[external]; isNew {
+			continue
+		}
+
+		read, starred := flagState(buffer.Flags)
+		change := acc.recordChange(mail.FlagChange{
+			ExternalID: external,
 			IsRead:     &read,
 			IsStarred:  &starred,
 			Folders:    []mail.FolderMembership{membership(name, buffer.UID)},
 		})
+		changes = append(changes, change)
+
+		if len(changes) == sinkBatch {
+			if err := sink.Flags(ctx, changes); err != nil {
+				return err
+			}
+
+			changes = changes[:0]
+		}
+	}
+
+	if len(changes) > 0 {
+		return sink.Flags(ctx, changes)
 	}
 
 	return nil
@@ -342,7 +424,20 @@ func changedSince(client *imapclient.Client, selected *imapv2.SelectData, prior 
 	return modSeq, true
 }
 
-func (s *session) fetchNew(name, validity string, set imapv2.UIDSet, after imapv2.UID, out *collector) error {
+type snippetTarget struct {
+	index int
+	uid   imapv2.UID
+	text  *textPart
+}
+
+func (s *session) fetchNew(
+	ctx context.Context,
+	name, validity string,
+	set imapv2.UIDSet,
+	after imapv2.UID,
+	acc *syncAccumulator,
+	sink mail.SyncSink,
+) error {
 	options := &imapv2.FetchOptions{
 		UID:           true,
 		Flags:         true,
@@ -358,11 +453,36 @@ func (s *session) fetchNew(name, validity string, set imapv2.UIDSet, after imapv
 		return s.fail("fetch", err)
 	}
 
+	valid := make([]*imapclient.FetchMessageBuffer, 0, len(buffers))
+
 	for _, buffer := range buffers {
 		if buffer.UID == 0 || buffer.UID <= after || buffer.Envelope == nil {
 			continue
 		}
 
+		valid = append(valid, buffer)
+	}
+
+	for chunk := range slices.Chunk(valid, sinkBatch) {
+		if err := s.sinkChunk(ctx, name, validity, chunk, acc, sink); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (s *session) sinkChunk(
+	ctx context.Context,
+	name, validity string,
+	buffers []*imapclient.FetchMessageBuffer,
+	acc *syncAccumulator,
+	sink mail.SyncSink,
+) error {
+	batch := make([]mail.RemoteMessage, 0, len(buffers))
+	var targets []snippetTarget
+
+	for _, buffer := range buffers {
 		header := parseHeaderFields(buffer.FindBodySection(headerSection))
 		read, starred := flagState(buffer.Flags)
 		attachments, text := structureParts(buffer.BodyStructure)
@@ -405,24 +525,80 @@ func (s *session) fetchNew(name, validity string, set imapv2.UIDSet, after imapv
 		}
 
 		if text != nil {
-			message.Snippet = s.snippet(buffer.UID, text)
+			targets = append(targets, snippetTarget{index: len(batch), uid: buffer.UID, text: text})
 		}
 
-		out.addMessage(message)
+		batch = append(batch, message)
 	}
 
-	return nil
+	s.fillSnippets(batch, targets)
+
+	for i := range batch {
+		acc.recordMessage(&batch[i])
+	}
+
+	return sink.Messages(ctx, batch)
 }
 
-func (s *session) snippet(uid imapv2.UID, text *textPart) string {
-	section := &imapv2.FetchItemBodySection{Part: text.path, Peek: true, Partial: &imapv2.SectionPartial{Offset: 0, Size: snippetBytes}}
-
-	buffers, err := s.client.Fetch(imapv2.UIDSetNum(uid), &imapv2.FetchOptions{UID: true, BodySection: []*imapv2.FetchItemBodySection{section}}).Collect()
-	if err != nil || len(buffers) == 0 || len(buffers[0].BodySection) == 0 {
-		return ""
+func (s *session) fillSnippets(messages []mail.RemoteMessage, targets []snippetTarget) {
+	if len(targets) == 0 {
+		return
 	}
 
-	return decodeSnippet(buffers[0].BodySection[0].Bytes, text.structure)
+	var paths []string
+
+	groups := map[string][]snippetTarget{}
+
+	for _, target := range targets {
+		key := partPath(target.text.path)
+
+		if _, exists := groups[key]; !exists {
+			paths = append(paths, key)
+		}
+
+		groups[key] = append(groups[key], target)
+	}
+
+	for _, key := range paths {
+		group := groups[key]
+		uids := make([]imapv2.UID, 0, len(group))
+		byUID := make(map[imapv2.UID]snippetTarget, len(group))
+
+		for _, target := range group {
+			uids = append(uids, target.uid)
+			byUID[target.uid] = target
+		}
+
+		section := &imapv2.FetchItemBodySection{
+			Part:    group[0].text.path,
+			Peek:    true,
+			Partial: &imapv2.SectionPartial{Offset: 0, Size: snippetBytes},
+		}
+
+		buffers, err := s.client.Fetch(
+			imapv2.UIDSetNum(uids...),
+			&imapv2.FetchOptions{UID: true, BodySection: []*imapv2.FetchItemBodySection{section}},
+		).Collect()
+		if err != nil {
+			continue
+		}
+
+		for _, buffer := range buffers {
+			target, ok := byUID[buffer.UID]
+			if !ok {
+				continue
+			}
+
+			raw := buffer.FindBodySection(section)
+			if len(raw) == 0 && len(buffer.BodySection) > 0 {
+				raw = buffer.BodySection[0].Bytes
+			}
+
+			if len(raw) > 0 {
+				messages[target.index].Snippet = decodeSnippet(raw, target.text.structure)
+			}
+		}
+	}
 }
 
 func membership(folder string, uid imapv2.UID) mail.FolderMembership {

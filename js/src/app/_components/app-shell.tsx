@@ -2,8 +2,10 @@ import { UNSAFE_LocationContext } from "react-router";
 
 import { TabBar } from "@/app/_components/tab-bar";
 import { Toolbar } from "@/app/_components/toolbar";
+import { useAppBadge } from "@/lib/hooks/use-app-badge";
 import { useBackgroundOutlet } from "@/lib/hooks/use-background-outlet";
 import { usePushResync } from "@/lib/hooks/use-push-resync";
+import { useUnreadCounts } from "@/lib/queries/threads";
 import { TAB_BAR_CLEARANCE } from "@/lib/tab-bar";
 import { cn } from "@/lib/utils";
 
@@ -20,6 +22,10 @@ function isOverlay(pathname: string): boolean {
 
 export function AppShell() {
   usePushResync();
+
+  const unread = useUnreadCounts();
+
+  useAppBadge(unread.data?.total);
 
   const { background, overlay } = useBackgroundOutlet(isOverlay);
 

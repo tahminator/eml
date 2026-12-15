@@ -108,6 +108,12 @@ RETURNING m.id;
 `
 
 func (r *MessageRepository) Upsert(ctx context.Context, userID, mailboxID uuid.UUID, messages []domain.SyncedMessage) error {
+	if len(messages) == 0 {
+		return nil
+	}
+
+	var batch pgx.Batch
+
 	for _, synced := range messages {
 		message := synced.Message
 		references := message.References
@@ -116,9 +122,7 @@ func (r *MessageRepository) Upsert(ctx context.Context, userID, mailboxID uuid.U
 			references = []string{}
 		}
 
-		var id uuid.UUID
-
-		err := r.pool.QueryRow(ctx, upsertMessage,
+		batch.Queue(upsertMessage,
 			userID,
 			mailboxID,
 			message.ThreadID,
@@ -139,21 +143,93 @@ func (r *MessageRepository) Upsert(ctx context.Context, userID, mailboxID uuid.U
 			message.IsStarred,
 			message.HasAttachments,
 			message.SizeBytes,
-		).Scan(&id)
-		if err != nil {
+		)
+	}
+
+	results := r.pool.SendBatch(ctx, &batch)
+	ids := make([]uuid.UUID, len(messages))
+
+	for i := range messages {
+		if err := results.QueryRow().Scan(&ids[i]); err != nil {
+			_ = results.Close()
+
 			return notFound(fmt.Errorf("upsert message: %w", err))
-		}
-
-		if err := r.setFolders(ctx, userID, id, synced.Folders); err != nil {
-			return err
-		}
-
-		if err := r.SaveAttachments(ctx, userID, id, synced.Attachments); err != nil {
-			return err
 		}
 	}
 
+	if err := results.Close(); err != nil {
+		return fmt.Errorf("close upsert batch: %w", err)
+	}
+
+	var linksBatch pgx.Batch
+
+	queued := 0
+
+	for i, synced := range messages {
+		folderIDs, uids := folderParams(synced.Folders)
+
+		linksBatch.Queue(setMessageFolders, userID, ids[i], folderIDs, uids)
+		queued++
+
+		if len(synced.Attachments) == 0 {
+			continue
+		}
+
+		externalIDs, filenames, mimeTypes, sizes, contentIDs, inline := attachmentParams(synced.Attachments)
+
+		linksBatch.Queue(saveAttachments, userID, ids[i], externalIDs, filenames, mimeTypes, sizes, contentIDs, inline)
+		queued++
+	}
+
+	linkResults := r.pool.SendBatch(ctx, &linksBatch)
+
+	for range queued {
+		if _, err := linkResults.Exec(); err != nil {
+			_ = linkResults.Close()
+
+			return fmt.Errorf("upsert message links: %w", err)
+		}
+	}
+
+	if err := linkResults.Close(); err != nil {
+		return fmt.Errorf("close message links batch: %w", err)
+	}
+
 	return nil
+}
+
+func folderParams(links []domain.MessageFolderLink) ([]uuid.UUID, []*string) {
+	folderIDs := make([]uuid.UUID, 0, len(links))
+	uids := make([]*string, 0, len(links))
+
+	for _, link := range links {
+		folderIDs = append(folderIDs, link.FolderID)
+		uids = append(uids, link.UID)
+	}
+
+	return folderIDs, uids
+}
+
+func attachmentParams(attachments []domain.Attachment) (
+	[]string, []string, []string, []int64, []*string, []bool,
+) {
+	externalIDs := make([]string, 0, len(attachments))
+	filenames := make([]string, 0, len(attachments))
+	mimeTypes := make([]string, 0, len(attachments))
+	sizes := make([]int64, 0, len(attachments))
+	contentIDs := make([]*string, 0, len(attachments))
+	inline := make([]bool, 0, len(attachments))
+
+	for _, attachment := range attachments {
+		externalIDs = append(externalIDs, attachment.ExternalID)
+		filenames = append(filenames, attachment.Filename)
+		mimeTypes = append(mimeTypes, attachment.MIMEType)
+		sizes = append(sizes, attachment.SizeBytes)
+		contentIDs = append(contentIDs, attachment.ContentID)
+		inline = append(inline, attachment.IsInline)
+	}
+
+	return externalIDs, filenames, mimeTypes, sizes, contentIDs, inline
 }
 
 const setMessageFolders = `
@@ -186,13 +262,7 @@ SET uid = EXCLUDED.uid;
 `
 
 func (r *MessageRepository) setFolders(ctx context.Context, userID, messageID uuid.UUID, links []domain.MessageFolderLink) error {
-	folderIDs := make([]uuid.UUID, 0, len(links))
-	uids := make([]*string, 0, len(links))
-
-	for _, link := range links {
-		folderIDs = append(folderIDs, link.FolderID)
-		uids = append(uids, link.UID)
-	}
+	folderIDs, uids := folderParams(links)
 
 	if _, err := r.pool.Exec(ctx, setMessageFolders, userID, messageID, folderIDs, uids); err != nil {
 		return fmt.Errorf("set message folders: %w", err)
@@ -237,21 +307,7 @@ func (r *MessageRepository) SaveAttachments(ctx context.Context, userID, message
 		return nil
 	}
 
-	externalIDs := make([]string, 0, len(attachments))
-	filenames := make([]string, 0, len(attachments))
-	mimeTypes := make([]string, 0, len(attachments))
-	sizes := make([]int64, 0, len(attachments))
-	contentIDs := make([]*string, 0, len(attachments))
-	inline := make([]bool, 0, len(attachments))
-
-	for _, attachment := range attachments {
-		externalIDs = append(externalIDs, attachment.ExternalID)
-		filenames = append(filenames, attachment.Filename)
-		mimeTypes = append(mimeTypes, attachment.MIMEType)
-		sizes = append(sizes, attachment.SizeBytes)
-		contentIDs = append(contentIDs, attachment.ContentID)
-		inline = append(inline, attachment.IsInline)
-	}
+	externalIDs, filenames, mimeTypes, sizes, contentIDs, inline := attachmentParams(attachments)
 
 	_, err := r.pool.Exec(ctx, saveAttachments, userID, messageID, externalIDs, filenames, mimeTypes, sizes, contentIDs, inline)
 	if err != nil {

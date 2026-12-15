@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"time"
 
 	"golang.org/x/sync/errgroup"
 	gmailapi "google.golang.org/api/gmail/v1"
@@ -16,8 +17,39 @@ import (
 const (
 	listPageSize  = 500
 	sinkChunkSize = 100
-	fetchWorkers  = 8
+	fetchWorkers  = 4
+	maxRetries    = 3
+	retryBaseWait = 250 * time.Millisecond
 )
+
+func retry[T any](ctx context.Context, fn func() (T, error)) (T, error) {
+	wait := retryBaseWait
+
+	for attempt := range maxRetries + 1 {
+		result, err := fn()
+		if err == nil || attempt == maxRetries || !isRetryable(err) {
+			return result, err
+		}
+
+		timer := time.NewTimer(wait)
+
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+
+			var zero T
+
+			return zero, ctx.Err()
+		case <-timer.C:
+		}
+
+		wait *= 2
+	}
+
+	var zero T
+
+	return zero, nil
+}
 
 func (p *Provider) Sync(ctx context.Context, account mail.Account, request mail.SyncRequest, sink mail.SyncSink) (mail.SyncCursor, error) {
 	service, err := p.service(ctx, account)
@@ -81,7 +113,9 @@ func listMessageIDs(ctx context.Context, service *gmailapi.Service, request mail
 			call = call.PageToken(pageToken)
 		}
 
-		response, err := call.Do()
+		response, err := retry(ctx, func() (*gmailapi.ListMessagesResponse, error) {
+			return call.Do()
+		})
 		if err != nil {
 			return nil, classify(err)
 		}
@@ -155,7 +189,9 @@ func fetchAndSink(ctx context.Context, service *gmailapi.Service, ids []string, 
 		chunk := ids[start:min(start+sinkChunkSize, len(ids))]
 
 		messages, gone, err := fetchAll(ctx, chunk, func(ctx context.Context, id string) (*gmailapi.Message, error) {
-			return fetchMessage(ctx, service, id)
+			return retry(ctx, func() (*gmailapi.Message, error) {
+				return fetchMessage(ctx, service, id)
+			})
 		})
 		if err != nil {
 			return nil, err
@@ -226,7 +262,9 @@ func syncFlags(ctx context.Context, service *gmailapi.Service, ids []string, fol
 		chunk := ids[start:min(start+sinkChunkSize, len(ids))]
 
 		messages, gone, err := fetchAll(ctx, chunk, func(ctx context.Context, id string) (*gmailapi.Message, error) {
-			return fetchLabels(ctx, service, id)
+			return retry(ctx, func() (*gmailapi.Message, error) {
+				return fetchLabels(ctx, service, id)
+			})
 		})
 		if err != nil {
 			return nil, err
@@ -279,7 +317,9 @@ func listHistory(ctx context.Context, service *gmailapi.Service, historyID strin
 			call = call.PageToken(pageToken)
 		}
 
-		response, err := call.Do(googleapi.QueryParameter("startHistoryId", historyID))
+		response, err := retry(ctx, func() (*gmailapi.ListHistoryResponse, error) {
+			return call.Do(googleapi.QueryParameter("startHistoryId", historyID))
+		})
 		if isNotFound(err) {
 			return historyChanges{}, fmt.Errorf("%w: gmail history %s", mail.ErrHistoryExpired, historyID)
 		}

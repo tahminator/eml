@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"reflect"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -343,5 +344,76 @@ func TestSyncErrors(t *testing.T) {
 				t.Fatalf("err = %v, want %v", err, test.want)
 			}
 		})
+	}
+}
+
+func TestClassifyForbiddenReasons(t *testing.T) {
+	tests := []struct {
+		name   string
+		code   int
+		reason string
+		want   error
+	}{
+		{name: "rate limit", code: http.StatusForbidden, reason: "userRateLimitExceeded", want: mail.ErrUnavailable},
+		{name: "quota", code: http.StatusForbidden, reason: "dailyLimitExceeded", want: mail.ErrUnavailable},
+		{name: "domain policy", code: http.StatusForbidden, reason: "domainPolicy", want: mail.ErrAdminPolicy},
+		{name: "insufficient permissions", code: http.StatusForbidden, reason: "insufficientPermissions", want: mail.ErrReauthRequired},
+		{name: "too many requests", code: http.StatusTooManyRequests, reason: "rateLimitExceeded", want: mail.ErrUnavailable},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			fake := newFakeGmail()
+
+			fake.handle("GET /gmail/v1/users/me/profile", func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(test.code)
+				_, _ = w.Write([]byte(`{"error":{"code":` + strconv.Itoa(test.code) + `,"message":"detail message","errors":[{"reason":"` + test.reason + `"}]}}`))
+			})
+
+			_, err := fake.provider(t).Verify(context.Background(), mail.Account{})
+			if !errors.Is(err, test.want) {
+				t.Fatalf("err = %v, want %v", err, test.want)
+			}
+		})
+	}
+}
+
+func TestSyncRetriesTransientRateLimit(t *testing.T) {
+	fake := newFakeGmail()
+	serveLabels(fake)
+
+	fake.handle("GET /gmail/v1/users/me/profile", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, gmailapi.Profile{EmailAddress: "me@example.com", HistoryId: 500})
+	})
+
+	fake.handle("GET /gmail/v1/users/me/messages", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, gmailapi.ListMessagesResponse{Messages: []*gmailapi.Message{{Id: "m1"}}})
+	})
+
+	attempts := 0
+
+	fake.handle("GET /gmail/v1/users/me/messages/{id}", func(w http.ResponseWriter, _ *http.Request) {
+		attempts++
+
+		if attempts == 1 {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte(`{"error":{"code":403,"message":"Rate Limit Exceeded","errors":[{"reason":"userRateLimitExceeded"}]}}`))
+
+			return
+		}
+
+		writeJSON(w, metadataMessage("m1", "INBOX"))
+	})
+
+	sink := &fakeSink{}
+
+	if _, err := fake.provider(t).Sync(context.Background(), mail.Account{}, mail.SyncRequest{Full: true}, sink); err != nil {
+		t.Fatalf("Sync: %v", err)
+	}
+
+	if attempts != 2 || len(sink.messages) != 1 {
+		t.Fatalf("attempts=%d messages=%d", attempts, len(sink.messages))
 	}
 }

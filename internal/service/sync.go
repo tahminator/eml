@@ -15,7 +15,11 @@ import (
 	"github.com/tahminator/eml/internal/repository"
 )
 
-const alreadySyncingRetry = 5 * time.Second
+const (
+	alreadySyncingRetry = 5 * time.Second
+	syncMailboxTimeout  = 3 * time.Minute
+	syncSaveTimeout     = 5 * time.Second
+)
 
 type SyncOutcome string
 
@@ -84,6 +88,10 @@ func NewSyncService(
 }
 
 func (s *SyncService) SyncNow(ctx context.Context, user domain.User, mailboxID *uuid.UUID) ([]MailboxSyncResult, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
 	var (
 		mailboxes []domain.Mailbox
 		err       error
@@ -105,7 +113,11 @@ func (s *SyncService) SyncNow(ctx context.Context, user domain.User, mailboxID *
 	results := make([]MailboxSyncResult, 0, len(mailboxes))
 
 	for _, mailbox := range mailboxes {
-		results = append(results, s.syncOne(ctx, mailbox, metrics.SyncTriggerManual, true))
+		runCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), syncMailboxTimeout)
+		result := s.syncOne(runCtx, mailbox, metrics.SyncTriggerManual, true)
+		cancel()
+
+		results = append(results, result)
 	}
 
 	return results, nil
@@ -243,8 +255,11 @@ func (s *SyncService) finish(ctx context.Context, mailbox domain.Mailbox, syncEr
 		outcome = metrics.SyncError
 	}
 
-	if err := s.mailboxes.SetSyncResult(ctx, mailbox.UserID, mailbox.ID, result); err != nil {
-		slog.WarnContext(ctx, "save mailbox sync result", "mailbox", mailbox.ID, "err", err)
+	saveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), syncSaveTimeout)
+	defer cancel()
+
+	if err := s.mailboxes.SetSyncResult(saveCtx, mailbox.UserID, mailbox.ID, result); err != nil {
+		slog.WarnContext(saveCtx, "save mailbox sync result", "mailbox", mailbox.ID, "err", err)
 	}
 
 	return outcome

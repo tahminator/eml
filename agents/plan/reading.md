@@ -5,7 +5,7 @@ Sync mail from every mailbox into eml, show it in an Inbox that can be one mailb
 This plan changes these sections of earlier plans:
 
 - init.md §1.3: brings back fin's scheduled sync goroutine (`SyncScheduler`, `SYNC_CRON`) and the manual refresh cooldown (`SYNC_COOLDOWN`, `RateLimitScope` `sync`), now syncing mailboxes instead of bank connections.
-- init.md §1.5: the toolbar gets fin's Refresh button back and a Compose button. The bottom tab bar is not extended: folder navigation (Inbox, Starred, Sent, Drafts, Archive, Spam, Trash) lives in the mailbox switcher sheet.
+- init.md §1.5: the toolbar gets fin's Refresh button back (shown on desktop only; mobile uses pull-to-refresh) and a Compose button. The bottom tab bar is not extended: folder navigation (Inbox, Starred, Sent, Drafts, Archive, Spam, Trash) lives in the mailbox switcher sheet.
 - Search and filtering are specified in [search.md](search.md).
 - metrics: sync counters and the scheduled-run gauges return as `eml_syncs_total{trigger,outcome}` and `eml_scheduled_sync_*`, and a provider call histogram `eml_mail_provider_requests_total{kind,operation,outcome}` replaces fin's Plaid one.
 
@@ -81,7 +81,7 @@ Threads are addressed by eml's own thread id so the frontend never handles provi
 
 ### 4.3 Tabs and toolbar
 
-Folders (Inbox, Starred, Sent, Drafts, Archive, Spam, Trash) are chosen in the mailbox switcher sheet and use the same list with `folder=`. Pull to refresh and the Refresh button run `POST /api/sync` and then refetch. The toolbar pill gets fin's Refresh button back and a Compose pencil; Settings stays on the right.
+Folders (Inbox, Starred, Sent, Drafts, Archive, Spam, Trash) are chosen in the mailbox switcher sheet and use the same list with `folder=`. Pull to refresh (on mobile) and the desktop-only Refresh button run `POST /api/sync` and then refetch. The toolbar pill gets fin's Refresh button on desktop and a Compose pencil; Settings stays on the right.
 
 ## 5. Configuration
 

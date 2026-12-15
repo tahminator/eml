@@ -41,7 +41,7 @@ func callOutcome(err error) metrics.CallOutcome {
 }
 
 func isReauth(err error) bool {
-	return errors.Is(err, mail.ErrReauthRequired) || errors.Is(err, domain.ErrReauthRequired)
+	return errors.Is(err, mail.ErrReauthRequired) || errors.Is(err, mail.ErrAdminPolicy) || errors.Is(err, domain.ErrReauthRequired)
 }
 
 func recordProviderCall(recorder metrics.Recorder, open OpenMailbox, operation metrics.ProviderOperation, err error) {

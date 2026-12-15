@@ -4,7 +4,7 @@ Write and send mail from any mailbox: new messages, reply, reply all and forward
 
 This plan changes these sections of earlier plans:
 
-- reading.md §4.3: the tab bar gains **Drafts**, and the toolbar's Compose pencil opens the composer.
+- reading.md §4.3: Drafts lives in the switcher sheet, and the toolbar's Compose pencil opens the composer.
 - mailboxes.md §3.1: `Provider.Send`, `SaveDraft` and `DeleteDraft` get their first callers.
 
 ## 1. Decisions
