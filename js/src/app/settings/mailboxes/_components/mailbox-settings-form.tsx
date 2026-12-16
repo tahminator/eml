@@ -6,7 +6,7 @@ import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { formText } from "@/lib/form-data";
-import { useSignatures } from "@/lib/hooks/use-signatures";
+import { useComposeTexts } from "@/lib/hooks/use-compose-texts";
 import { useUpdateMailbox } from "@/lib/queries/mailboxes";
 import type { Mailbox, UpdateMailboxBody } from "@/lib/types/api";
 
@@ -21,7 +21,7 @@ function readBody(form: FormData, mailbox: Mailbox): UpdateMailboxBody {
 
 export function MailboxSettingsForm({ mailbox }: { mailbox: Mailbox }) {
   const update = useUpdateMailbox();
-  const { setSignature } = useSignatures();
+  const { setSignature, setGreeting } = useComposeTexts();
 
   return (
     <form
@@ -31,6 +31,7 @@ export function MailboxSettingsForm({ mailbox }: { mailbox: Mailbox }) {
 
         const formData = new FormData(event.currentTarget);
         const signature = formText(formData, "signature");
+        const greeting = formText(formData, "greeting");
 
         update.mutate(
           {
@@ -40,6 +41,7 @@ export function MailboxSettingsForm({ mailbox }: { mailbox: Mailbox }) {
           {
             onSuccess: () => {
               setSignature(mailbox.id, signature);
+              setGreeting(mailbox.id, greeting);
               toast.success("Mailbox saved");
             },
           },
