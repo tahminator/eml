@@ -21,6 +21,7 @@ type Handlers struct {
 	Cal            *handler.CalHandler
 	Threads        *handler.ThreadHandler
 	Drafts         *handler.DraftHandler
+	SenderLogos    *handler.SenderLogoHandler
 	OAuth          *handler.OAuthHandler
 	OAuthConsent   *handler.OAuthConsentHandler
 	MCP            http.Handler
@@ -54,6 +55,7 @@ func RegisterRoutes(mux *http.ServeMux, api huma.API, h Handlers) {
 	h.Cal.Register(authed)
 	h.Threads.Register(authed)
 	h.Drafts.Register(authed)
+	h.SenderLogos.Register(authed)
 	h.OAuthConsent.Register(authed)
 
 	admin := huma.NewGroup(authed, "/admin")

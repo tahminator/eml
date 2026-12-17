@@ -20,7 +20,7 @@ export function DraftList({ scope }: { scope: string }) {
   }, drafts.hasNextPage);
 
   if (drafts.isPending || mailboxes.isPending) {
-    return <MessageListSkeleton groups={1} />;
+    return <MessageListSkeleton groups={1} avatars={false} />;
   }
 
   if (drafts.isError) {

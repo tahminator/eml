@@ -1,12 +1,13 @@
 import { PaperclipIcon, StarIcon } from "lucide-react";
 import { Link } from "react-router";
 
+import { SenderAvatar } from "@/components/sender-avatar";
 import { formatAge } from "@/lib/format";
 import { useOnDwell } from "@/lib/hooks/use-on-dwell";
 import { threadPath } from "@/lib/mail-folders";
 import { usePrefetchThread } from "@/lib/queries/threads";
 import { addressLabel, sentRecipients } from "@/lib/recipients";
-import type { ThreadFolder, ThreadSummary } from "@/lib/types/api";
+import type { Address, ThreadFolder, ThreadSummary } from "@/lib/types/api";
 import { cn } from "@/lib/utils";
 
 interface ThreadRowLinkProps {
@@ -18,6 +19,10 @@ interface ThreadRowLinkProps {
 
 function rowSender(thread: ThreadSummary, folder: ThreadFolder): string {
   return folder === "sent" ? sentRecipients(thread.to) : addressLabel(thread.from);
+}
+
+function rowAddress(thread: ThreadSummary, folder: ThreadFolder): Address | undefined {
+  return folder === "sent" ? thread.to[0] : thread.from;
 }
 
 function RowMeta({ thread }: { thread: ThreadSummary }) {
@@ -54,6 +59,7 @@ export function ThreadRowLink({ thread, folder, now, backLabel }: ThreadRowLinkP
       <span className="flex h-5 w-2.5 shrink-0 items-center justify-center">
         {unread ? <span aria-hidden="true" className="size-2.5 rounded-full bg-primary" /> : null}
       </span>
+      <SenderAvatar address={rowAddress(thread, folder)} className="mt-1 mr-1" />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex items-baseline gap-2">
           <span
