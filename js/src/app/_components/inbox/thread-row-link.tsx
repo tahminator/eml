@@ -56,9 +56,6 @@ export function ThreadRowLink({ thread, folder, now, backLabel }: ThreadRowLinkP
       preventScrollReset
       className="flex w-full items-start gap-2 px-4 py-1.5 outline-none focus-visible:bg-fill active:bg-fill"
     >
-      <span className="flex h-5 w-2.5 shrink-0 items-center justify-center">
-        {unread ? <span aria-hidden="true" className="size-2.5 rounded-full bg-primary" /> : null}
-      </span>
       <SenderAvatar address={rowAddress(thread, folder)} className="mt-1 mr-1" />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex items-baseline gap-2">
@@ -77,7 +74,8 @@ export function ThreadRowLink({ thread, folder, now, backLabel }: ThreadRowLinkP
               <span className="sr-only"> messages</span>
             </span>
           ) : null}
-          <span className="ml-auto shrink-0 type-footnote text-muted-foreground tabular-nums">
+          <span className="ml-auto flex shrink-0 items-center gap-1.5 self-center type-footnote text-muted-foreground tabular-nums">
+            {unread ? <span aria-hidden="true" className="size-2 rounded-full bg-primary" /> : null}
             {formatAge(thread.receivedAt, now)}
           </span>
         </span>

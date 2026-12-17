@@ -16,3 +16,5 @@ Results are cached in memory per domain: hits for 7 days, misses for 12 hours, u
 ## Client
 
 `SenderAvatar` always renders a 40 px circle with the sender's initials on a color picked from a hash of the address, so the slot never shifts. The logo `<img>` sits on a white circle above it. `lib/sender-logos.ts` keeps each domain's last outcome in localStorage (`logo`, `icon` for images narrower than 64 px which are drawn smaller and centered, or `none`): a known logo shows immediately from the browser cache, an unknown one fades in once it loads, and a known miss sends no request until its 12 hours pass. In Sent the avatar is the first recipient's.
+
+With the avatar in the leading slot, the unread dot sits just left of the received time, and the hairlines between rows run the full width of the card inside its 16 px side margins.
