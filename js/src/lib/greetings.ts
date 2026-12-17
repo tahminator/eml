@@ -236,4 +236,4 @@ export function swapGreeting(html: string, prevGreeting: string, nextGreeting: s
 export const greetingPlaceholder = "Hello {name},";
 
 export const greetingFooter =
-  "Starts replies and new messages from this mailbox on this device. {name} becomes the recipient’s first name, or “team” for a team, a company, several people or anyone eml isn’t sure about.";
+  "Starts replies and new messages on this device. {name} becomes the recipient’s first name, or “team” for a team, a company, several people or anyone eml isn’t sure about.";
