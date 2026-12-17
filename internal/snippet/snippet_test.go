@@ -26,6 +26,12 @@ func TestClean(t *testing.T) {
 			readable: true,
 		},
 		{
+			name:     "ampersand without entity",
+			text:     "Rock &notable things & more",
+			want:     "Rock &notable things & more",
+			readable: true,
+		},
+		{
 			name:     "gmail reply",
 			text:     "Sounds good, see you then! On Mon, Dec 14, 2026 at 3:02 PM Jane Doe <jane@example.com> wrote: > Are we still on?",
 			want:     "Sounds good, see you then!",
