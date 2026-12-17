@@ -94,8 +94,8 @@ export function PreferencesSection({ matches }: { matches?: SettingsMatchFn }) {
           to="/settings/signatures"
           icon={<PenLineIcon />}
           iconClassName="bg-chart-2/15 text-chart-2"
-          title="Signatures"
-          subtitle="Per-mailbox email signatures"
+          title="Greetings & Signatures"
+          subtitle="Per-mailbox greetings and signatures"
         />
       ) : null}
       {showStorage ? (

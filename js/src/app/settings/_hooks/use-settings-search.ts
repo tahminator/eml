@@ -38,7 +38,17 @@ export const storageTerms = [
   "shell",
 ] as const;
 
-export const signatureTerms = ["signatures", "signature", "sign", "footer", "compose"] as const;
+export const signatureTerms = [
+  "signatures",
+  "signature",
+  "sign",
+  "footer",
+  "compose",
+  "greetings",
+  "greeting",
+  "hello",
+  "salutation",
+] as const;
 
 export const mcpTerms = [
   "mcp",
