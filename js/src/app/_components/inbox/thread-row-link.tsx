@@ -1,12 +1,13 @@
 import { PaperclipIcon, StarIcon } from "lucide-react";
 import { Link } from "react-router";
 
+import { SenderAvatar } from "@/components/sender-avatar";
 import { formatAge } from "@/lib/format";
 import { useOnDwell } from "@/lib/hooks/use-on-dwell";
 import { threadPath } from "@/lib/mail-folders";
 import { usePrefetchThread } from "@/lib/queries/threads";
 import { addressLabel, sentRecipients } from "@/lib/recipients";
-import type { ThreadFolder, ThreadSummary } from "@/lib/types/api";
+import type { Address, ThreadFolder, ThreadSummary } from "@/lib/types/api";
 import { cn } from "@/lib/utils";
 
 interface ThreadRowLinkProps {
@@ -18,6 +19,10 @@ interface ThreadRowLinkProps {
 
 function rowSender(thread: ThreadSummary, folder: ThreadFolder): string {
   return folder === "sent" ? sentRecipients(thread.to) : addressLabel(thread.from);
+}
+
+function rowAddress(thread: ThreadSummary, folder: ThreadFolder): Address | undefined {
+  return folder === "sent" ? thread.to[0] : thread.from;
 }
 
 function RowMeta({ thread }: { thread: ThreadSummary }) {
@@ -51,9 +56,7 @@ export function ThreadRowLink({ thread, folder, now, backLabel }: ThreadRowLinkP
       preventScrollReset
       className="flex w-full items-start gap-2 px-4 py-1.5 outline-none focus-visible:bg-fill active:bg-fill"
     >
-      <span className="flex h-5 w-2.5 shrink-0 items-center justify-center">
-        {unread ? <span aria-hidden="true" className="size-2.5 rounded-full bg-primary" /> : null}
-      </span>
+      <SenderAvatar address={rowAddress(thread, folder)} className="mt-1 mr-1" />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex items-baseline gap-2">
           <span
@@ -71,7 +74,8 @@ export function ThreadRowLink({ thread, folder, now, backLabel }: ThreadRowLinkP
               <span className="sr-only"> messages</span>
             </span>
           ) : null}
-          <span className="ml-auto shrink-0 type-footnote text-muted-foreground tabular-nums">
+          <span className="ml-auto flex shrink-0 items-center gap-1.5 self-center type-footnote text-muted-foreground tabular-nums">
+            {unread ? <span aria-hidden="true" className="size-2 rounded-full bg-primary" /> : null}
             {formatAge(thread.receivedAt, now)}
           </span>
         </span>
