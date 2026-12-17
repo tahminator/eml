@@ -1,6 +1,7 @@
 package snippet
 
 import (
+	"html"
 	"regexp"
 	"strings"
 	"unicode"
@@ -49,7 +50,7 @@ var (
 )
 
 func Clean(text string) (preview string, readable bool) {
-	visible := strings.Map(dropInvisible, text)
+	visible := strings.Map(dropInvisible, html.UnescapeString(text))
 	preview, onlyLinks := readableText(visible)
 
 	if preview != "" {
